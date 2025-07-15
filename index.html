@@ -66,6 +66,7 @@
       background: rgba(0, 0, 0, 0.3);
       backdrop-filter: blur(6px);
       border-top: 1px solid rgba(255, 255, 255, 0.2);
+      overflow-x: auto;
     }
     .bucket-icon {
       background: rgba(255,255,255,0.1);
@@ -75,7 +76,7 @@
       flex-direction: column;
       align-items: center;
       color: white;
-      cursor: pointer;
+      cursor: grab;
       transition: transform 0.2s;
     }
     .bucket-icon:hover {
@@ -93,6 +94,7 @@
       padding: 1rem;
       color: white;
       z-index: 10;
+      cursor: move;
     }
     .bucket-window h3 {
       margin-top: 0;
@@ -112,13 +114,15 @@
       <button onclick="openSettings()">File</button>
     </div>
 
-    <div id="bucketDock" class="dock"></div>
+    <div id="bucketDock" class="dock" ondragover="event.preventDefault()"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.net.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
   <script>
     let theme = localStorage.getItem("theme") || "dark";
+    let buckets = JSON.parse(localStorage.getItem("buckets") || '[]');
+    let income = parseFloat(localStorage.getItem("income")) || 0;
     const bucketDock = document.getElementById("bucketDock");
 
     function applyTheme() {
@@ -133,8 +137,15 @@
       }
     }
 
+    function saveState() {
+      localStorage.setItem("buckets", JSON.stringify(buckets));
+      localStorage.setItem("income", income);
+      localStorage.setItem("theme", theme);
+    }
+
     function purgeProject() {
       localStorage.removeItem("buckets");
+      localStorage.removeItem("income");
       location.reload();
     }
 
@@ -142,34 +153,86 @@
       return '#' + Math.floor(Math.random()*16777215).toString(16);
     }
 
-    function addBucket(name, icon, color) {
+    function addBucket(name, icon, color, weight = 1, expenses = []) {
+      const id = name + Date.now();
+      const bucket = { id, name, icon, color, weight, expenses };
+      buckets.push(bucket);
+      renderBucketIcon(bucket);
+      saveState();
+    }
+
+    function renderBucketIcon(bucket) {
       const iconEl = document.createElement("div");
       iconEl.className = "bucket-icon";
-      iconEl.innerHTML = `<i class="fa ${icon}" style="color:${color}; font-size: 24px;"></i><span>${name}</span>`;
-      iconEl.onclick = () => openBucket(name);
+      iconEl.draggable = true;
+      iconEl.ondragstart = e => e.dataTransfer.setData("text/plain", bucket.id);
+      iconEl.innerHTML = `<i class="fa ${bucket.icon}" style="color:${bucket.color}; font-size: 24px;"></i><span>${bucket.name}</span>`;
+      iconEl.onclick = () => openBucket(bucket);
       bucketDock.appendChild(iconEl);
     }
 
-    function openBucket(name) {
-      const existing = document.getElementById(`bucket-${name}`);
+    function openBucket(bucket) {
+      const existing = document.getElementById(`bucket-${bucket.id}`);
       if (existing) return;
       const win = document.createElement("div");
       win.className = "bucket-window";
-      win.id = `bucket-${name}`;
+      win.id = `bucket-${bucket.id}`;
       win.innerHTML = `
-        <h3>${name}</h3>
-        <p>Edit budget details here...</p>
-        <button onclick="deleteBucket('${name}')">Delete Bucket</button>
+        <h3>${bucket.name}</h3>
+        <strong>Total: $<span id="total-${bucket.id}">${calculateTotal(bucket)}</span></strong>
+        <div id="expenses-${bucket.id}"></div>
+        <input type="text" placeholder="Expense name" id="expenseName-${bucket.id}" />
+        <input type="number" placeholder="Monthly cost" id="expenseAmount-${bucket.id}" />
+        <button onclick="addExpense('${bucket.id}')">Add Expense</button>
+        <hr />
+        <label>Rename: <input type="text" value="${bucket.name}" onchange="renameBucket('${bucket.id}', this.value)" /></label>
+        <label>Weight: <input type="number" value="${bucket.weight}" onchange="updateWeight('${bucket.id}', this.value)" /></label>
+        <button onclick="deleteBucket('${bucket.id}')">Delete Bucket</button>
         <button onclick="this.parentNode.remove()">Close</button>
       `;
+      makeDraggable(win);
       document.body.appendChild(win);
+      renderExpenses(bucket);
     }
 
-    function deleteBucket(name) {
-      const icon = [...bucketDock.children].find(c => c.textContent.includes(name));
-      if (icon) icon.remove();
-      const win = document.getElementById(`bucket-${name}`);
-      if (win) win.remove();
+    function calculateTotal(bucket) {
+      return bucket.expenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0).toFixed(2);
+    }
+
+    function renderExpenses(bucket) {
+      const container = document.getElementById(`expenses-${bucket.id}`);
+      container.innerHTML = bucket.expenses.map(e => `<p>${e.name}: $${parseFloat(e.amount).toFixed(2)}</p>`).join('');
+      document.getElementById(`total-${bucket.id}`).innerText = calculateTotal(bucket);
+    }
+
+    function addExpense(bucketId) {
+      const bucket = buckets.find(b => b.id === bucketId);
+      const name = document.getElementById(`expenseName-${bucketId}`).value;
+      const amount = parseFloat(document.getElementById(`expenseAmount-${bucketId}`).value);
+      if (!name || isNaN(amount)) return;
+      bucket.expenses.push({ name, amount });
+      renderExpenses(bucket);
+      saveState();
+    }
+
+    function renameBucket(bucketId, newName) {
+      const bucket = buckets.find(b => b.id === bucketId);
+      bucket.name = newName;
+      saveState();
+    }
+
+    function updateWeight(bucketId, newWeight) {
+      const bucket = buckets.find(b => b.id === bucketId);
+      bucket.weight = parseFloat(newWeight);
+      saveState();
+    }
+
+    function deleteBucket(bucketId) {
+      buckets = buckets.filter(b => b.id !== bucketId);
+      saveState();
+      document.getElementById(`bucket-${bucketId}`).remove();
+      bucketDock.innerHTML = "";
+      buckets.forEach(renderBucketIcon);
     }
 
     function openSettings() {
@@ -182,18 +245,27 @@
         <h3>Settings</h3>
         <div class="settings-content">
           <label><input type="checkbox" id="themeToggle" ${theme === 'light' ? 'checked' : ''}/> Light Mode</label>
-          <label>Monthly Income: <input type="number" id="incomeInput" placeholder="Enter amount" /></label>
+          <label>Monthly Income: <input type="number" id="incomeInput" value="${income}" /></label>
+          <button onclick="saveSettings()">Save Settings</button>
           <button onclick="purgeProject()">Purge Project</button>
           <button onclick="openNewBucketForm()">Add New Bucket</button>
+          <button onclick="exportData()">Export JSON</button>
+          <input type="file" id="importFile" accept="application/json" onchange="importData(event)" />
           <button onclick="this.parentNode.parentNode.remove()">Close</button>
         </div>
       `;
+      makeDraggable(win);
       document.body.appendChild(win);
       document.getElementById("themeToggle").addEventListener("change", () => {
         theme = theme === "dark" ? "light" : "dark";
-        localStorage.setItem("theme", theme);
         applyTheme();
+        saveState();
       });
+    }
+
+    function saveSettings() {
+      income = parseFloat(document.getElementById("incomeInput").value) || 0;
+      saveState();
     }
 
     function openNewBucketForm() {
@@ -208,9 +280,11 @@
         <label>Name: <input type="text" id="bucketName" /></label>
         <label>Icon (FontAwesome class): <input type="text" id="bucketIcon" placeholder="fa-star" /></label>
         <label>Color: <input type="color" id="bucketColor" value="${defaultColor}" /></label>
+        <label>Weight: <input type="number" id="bucketWeight" value="1" /></label>
         <button onclick="submitNewBucket()">Create</button>
         <button onclick="this.parentNode.remove()">Cancel</button>
       `;
+      makeDraggable(win);
       document.body.appendChild(win);
     }
 
@@ -218,10 +292,51 @@
       const name = document.getElementById("bucketName").value;
       const icon = document.getElementById("bucketIcon").value;
       const color = document.getElementById("bucketColor").value;
+      const weight = parseFloat(document.getElementById("bucketWeight").value) || 1;
       if (name && icon) {
-        addBucket(name, icon, color);
+        addBucket(name, icon, color, weight);
         document.getElementById("new-bucket-form").remove();
       }
+    }
+
+    function exportData() {
+      const data = JSON.stringify({ buckets, income, theme });
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'budget.json';
+      a.click();
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = JSON.parse(e.target.result);
+        buckets = data.buckets || [];
+        income = data.income || 0;
+        theme = data.theme || 'dark';
+        saveState();
+        location.reload();
+      };
+      reader.readAsText(file);
+    }
+
+    function makeDraggable(el) {
+      el.onmousedown = function (e) {
+        const offsetX = e.clientX - el.offsetLeft;
+        const offsetY = e.clientY - el.offsetTop;
+        function move(e) {
+          el.style.left = `${e.clientX - offsetX}px`;
+          el.style.top = `${e.clientY - offsetY}px`;
+        }
+        document.addEventListener("mousemove", move);
+        document.addEventListener("mouseup", () => {
+          document.removeEventListener("mousemove", move);
+        }, { once: true });
+      };
     }
 
     VANTA.NET({
@@ -237,9 +352,7 @@
     });
 
     applyTheme();
-    addBucket("Groceries", "fa-shopping-cart", "#8BC34A");
-    addBucket("Rent", "fa-home", "#FF5722");
-    addBucket("Entertainment", "fa-film", "#03A9F4");
+    buckets.forEach(renderBucketIcon);
   </script>
 </body>
 </html>
