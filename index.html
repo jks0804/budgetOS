@@ -1,179 +1,776 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Budget Buckets v2</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <!-- Three.js for Vanta -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r121/three.min.js"></script>
-  <!-- Vanta.NET Background -->
-  <script src="https://cdn.jsdelivr.net/npm/vanta@0.5.21/dist/vanta.net.min.js"></script>
-  <style>
-    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", sans-serif; }
-    body.light { background: #f0f0f0; color: #222; }
-    body.light .window { background: rgba(255,255,255,0.9); color: #222; border-color: #ccc; }
-    body.light input { background: rgba(0,0,0,0.1); color: #222; }
-    #vanta-bg, #frosted-glass { position: fixed; top: 0; left: 0; width: 100%; height: 100%; backdrop-filter: blur(50px) brightness(0.7) saturate(150%); background: rgba(255, 255, 255, 0.2); z-index: -2; }
-    #vanta-bg { z-index: -3; }
-    #frosted-glass { backdrop-filter: blur(12px) brightness(0.6); background: rgba(30,30,30,0.5); z-index: -2; }
-    .desktop { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
-    .menu-bar { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; background: rgba(0,0,0,0.4); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(255,255,255,0.2); z-index: 5; }
-    .menu-bar button, .menu-bar span { background: transparent; border: none; font-weight: bold; cursor: pointer; }
-    .menu-bar span { color: white; }
-    body.light .menu-bar { background: rgba(255,255,255,0.6); }
-    body.light .menu-bar span { color: #222; }
-    .over-budget { color: red; }
-    .dock { display: flex; flex-wrap: nowrap; gap: 1rem; padding: 1rem; justify-content: center; align-items: flex-end; background: rgba(0,0,0,0.3); border-top: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(6px); overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
-    .bucket-icon { background: rgba(255,255,255,0.1); border-radius: 1rem; padding: 0.75rem; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.2s; min-width: 80px; }
-    .bucket-icon:hover { transform: scale(1.1); }
-    .bucket-icon span { margin-bottom: 0.25rem; color: white; }
-    body.light .bucket-icon span { color: #222; }
-    .bucket-icon small { font-size: 0.75rem; opacity: 0.8; color: white; }
-    body.light .bucket-icon small { color: #444; }
-    .window { position: absolute; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(8px); border-radius: 12px; padding: 1rem; color: white; z-index: 10; }
-    .window-header { display: flex; justify-content: space-between; align-items: center; cursor: move; margin-bottom: 0.5rem; }
-    .resize-handle { position: absolute; width: 12px; height: 12px; right: 2px; bottom: 2px; cursor: se-resize; background: rgba(255,255,255,0.2); }
-    input { background: rgba(255,255,255,0.1); border: none; padding: 0.25rem; color: white; border-radius: 4px; width: 100%; }
-    label { display: block; margin: 0.5rem 0; }
-    button { background: rgba(255,255,255,0.2); border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; color: white; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Budget Buckets v2</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r121/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vanta@0.5.21/dist/vanta.net.min.js"></script>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", sans-serif; }
+body.light { background: #f0f0f0; color: #222; }
+body.light .window { background: rgba(255,255,255,0.9); color: #222; border-color: #ccc; }
+body.light input { background: rgba(0,0,0,0.1); color: #222; }
+#vanta-bg, #frosted-glass {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -2;
+}
+#vanta-bg { z-index: -3; }
+#frosted-glass {
+    backdrop-filter: blur(32px) brightness(0.7) contrast(1.3) saturate(170%);
+    background: rgba(50, 50, 70, 0.42);
+    z-index: -2;
+    transition: backdrop-filter 0.3s, background 0.3s;
+}
+body.light #frosted-glass {
+    backdrop-filter: blur(18px) brightness(1.1) contrast(1.08) saturate(180%);
+    background: rgba(255,255,255,0.4);
+}
+.desktop { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
+.menu-bar { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; background: rgba(0,0,0,0.4); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(255,255,255,0.2); z-index: 5; }
+.menu-bar button, .menu-bar span { background: transparent; border: none; font-weight: bold; cursor: pointer; }
+.menu-bar span { color: white; }
+body.light .menu-bar { background: rgba(255,255,255,0.6); }
+body.light .menu-bar span { color: #222; }
+.over-budget { color: red; }
+.dock { display: flex; flex-wrap: nowrap; gap: 1rem; padding: 1rem; justify-content: center; align-items: flex-end; background: rgba(0,0,0,0.3); border-top: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(6px); overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+.bucket-icon { background: rgba(255,255,255,0.1); border-radius: 1rem; padding: 0.75rem; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.2s; min-width: 80px; }
+.bucket-icon:hover { transform: scale(1.1); }
+.bucket-icon span { margin-bottom: 0.25rem; color: white; }
+.bucket-icon.dragging { opacity: 0.5; border: 2px dashed #888; }
+.bucket-icon.drag-over { outline: 2px dashed #2288ff; }
+.bucket-icon.pulse-red {
+    animation: pulseRed 0.8s infinite alternate;
+    box-shadow: 0 0 8px 2px #d11a1a, 0 0 0 2px #d11a1a22;
+}
+@keyframes pulseRed {
+    from { box-shadow: 0 0 8px 2px #d11a1a, 0 0 0 2px #d11a1a22; }
+    to   { box-shadow: 0 0 18px 8px #ff2222aa, 0 0 0 5px #ff222277; }
+}
+body.light .bucket-icon span { color: #222; }
+.bucket-icon small { font-size: 0.75rem; opacity: 0.8; color: white; }
+body.light .bucket-icon small { color: #444; }
+.window { position: absolute; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.13); backdrop-filter: blur(8px); border-radius: 12px; padding: 1rem; color: white; z-index: 10; }
+.window-header { display: flex; justify-content: space-between; align-items: center; cursor: move; margin-bottom: 0.5rem; }
+.resize-handle { position: absolute; width: 12px; height: 12px; right: 2px; bottom: 2px; cursor: se-resize; background: rgba(255,255,255,0.2); }
+input { background: rgba(255,255,255,0.1); border: none; padding: 0.25rem; color: white; border-radius: 4px; width: 100%; }
+label { display: block; margin: 0.5rem 0; }
+button { background: rgba(255,255,255,0.2); border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; color: white; }
+.settings-actions { margin-top: 1rem; display: flex; gap: 0.5rem; position: relative; justify-content: flex-end; align-items: flex-end; min-height: 2.5rem; }
+.purge-project-btn { position: absolute; left: 0; bottom: 0; background: #d11a1aee; color: #fff; border-radius: 5px; font-weight: bold; padding: 0.5rem 0.9rem; border: none; cursor: pointer; box-shadow: 0 2px 6px 0 rgba(0,0,0,0.1); transition: background 0.17s; }
+.purge-project-btn:hover { background: #ff2222; }
+@media (max-width: 600px) {
+    .window { width: 95vw !important; left: 2.5vw !important; }
+}
+</style>
 </head>
 <body>
-  <div id="vanta-bg"></div>
-  <div id="frosted-glass"></div>
-  <div class="desktop">
+<div id="vanta-bg"></div>
+<div id="frosted-glass"></div>
+<div class="desktop">
     <div class="menu-bar">
-      <div><button onclick="openSettings()">File</button></div>
-      <div>
-        <span id="totalDisplay" onclick="openPieChart()">Total: $0.00</span>
-        <span id="incomeDisplay" onclick="openPieChart()">Income: $0.00</span>
-      </div>
+        <div><button onclick="openSettings()">File</button></div>
+        <div>
+            <span id="totalDisplay" onclick="openPieChart()">Total: $0.00</span>
+            <span id="incomeDisplay" onclick="openPieChart()">Income: $0.00</span>
+        </div>
     </div>
     <div id="bucketDock" class="dock"></div>
-  </div>
+</div>
+<script>
+const buckets = [];
+let incomes = [0];
+let theme = localStorage.getItem('theme') || 'dark';
+function totalIncome() {
+    return incomes.reduce((s, n) => s + parseFloat(n || 0), 0);
+}
+function isSavingsBucket(b) {
+    return b.name.replace(/\s+/g, '').toLowerCase().includes('savings');
+}
+function getSavingsBalance() {
+    const inc = totalIncome();
+    let totalExpenses = 0;
+    buckets.forEach(b => {
+        if (!isSavingsBucket(b)) totalExpenses += calculateTotal(b);
+    });
+    return Math.max(0, inc - totalExpenses);
+}
+function confettiAtElement(el) {
+    const rect = el ? el.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+    confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: {
+            x: (rect.left + rect.width / 2) / window.innerWidth,
+            y: (rect.top + rect.height / 2) / window.innerHeight,
+        },
+    });
+}
+function confettiExplosion() {
+    confetti({
+        particleCount: 180,
+        spread: 120,
+        startVelocity: 40,
+        origin: { x: 0.5, y: 0.5 },
+    });
+}
+function saveState() {
+    localStorage.setItem('bb_buckets', JSON.stringify(buckets));
+    localStorage.setItem('bb_incomes', JSON.stringify(incomes));
+    localStorage.setItem('theme', theme);
+}
+function loadState() {
+    const b = JSON.parse(localStorage.getItem('bb_buckets') || '[]');
+    let i = JSON.parse(localStorage.getItem('bb_incomes') || '[]');
+    if (!Array.isArray(i)) i = [parseFloat(localStorage.getItem('bb_income')) || 0];
+    if (Array.isArray(b)) buckets.push(...b);
+    incomes = i.length ? i : [0];
+}
+function applyTheme() {
+    document.body.className = theme;
+    saveState();
+}
+function calculateTotal(b) {
+    if (isSavingsBucket(b)) {
+        return (b.sources||[]).reduce((s,src)=>s+parseFloat(src.amount||0),0);
+    }
+    return b.expenses.reduce((s, e) => s + parseFloat(e.amount), 0);
+}
+function getBucketAllocations() {
+    const inc = totalIncome();
+    const reqs = buckets.map(b => isSavingsBucket(b) ? 0 : calculateTotal(b));
+    const totalReq = reqs.reduce((a, b) => a + b, 0);
+    let savingsIdx = buckets.findIndex(isSavingsBucket);
+    const totalWeight = buckets.reduce((sum, b, idx) =>
+        sum + (idx !== savingsIdx ? (b.weight || 0) : 0), 0) || 1;
+    let allocations = reqs.slice();
+    let remaining = Math.max(0, inc - totalReq);
+    if (remaining > 0) {
+        buckets.forEach((b, idx) => {
+            if (idx !== savingsIdx) {
+                allocations[idx] += remaining * ((b.weight || 0) / totalWeight);
+            }
+        });
+    }
+    if (savingsIdx >= 0) {
+        const allocatedToOthers = allocations.reduce((s, a, idx) =>
+            idx !== savingsIdx ? s + a : s, 0
+        );
+        allocations[savingsIdx] = Math.max(0, inc - allocatedToOthers);
+    }
+    return { allocations, savingsIdx };
+}
 
-  <script>
-    const buckets = [];
-    let income = 0;
-    let theme = localStorage.getItem('theme') || 'dark';
-    function saveState() { localStorage.setItem('bb_buckets', JSON.stringify(buckets)); localStorage.setItem('bb_income', income); localStorage.setItem('theme', theme); }
-    function loadState() { const b = JSON.parse(localStorage.getItem('bb_buckets') || '[]'); const i = parseFloat(localStorage.getItem('bb_income')); if (Array.isArray(b)) buckets.push(...b); if (!isNaN(i)) income = i; }
-    function applyTheme() { document.body.className = theme; saveState(); }
-    function calculateTotal(b) { return b.expenses.reduce((s, e) => s + parseFloat(e.amount), 0); }
-    function updateTopTotals() {
-      const total = buckets.reduce((s, b) => s + calculateTotal(b), 0).toFixed(2);
-      const inc = income.toFixed(2);
-      document.getElementById('totalDisplay').innerText = `Total: $${total}`;
-      const iEl = document.getElementById('incomeDisplay'); iEl.innerText = `Income: $${inc}`;
-      iEl.className = parseFloat(total) > parseFloat(inc) ? 'over-budget' : '';
-      saveState();
-      renderBucketIcons();
-    }
-    function openPieChart() {
-      if (document.getElementById('pie-win')) return;
-      const w = document.createElement('div'); w.id = 'pie-win'; w.className = 'window'; w.style.top = '15%'; w.style.left = '30%'; w.style.width = '400px';
-      w.innerHTML = `
-        <div class="window-header"><span>Distribution</span><button onclick="this.closest('.window').remove()">✖</button></div>
-        <canvas id="pieChart" width="360" height="360"></canvas>
-      `;
-      document.body.appendChild(w); makeWindow(w);
-      const labels = buckets.map(b => b.name);
-      const data = buckets.map(b => calculateTotal(b));
-      const colors = buckets.map(b => b.color);
-      const ctx = document.getElementById('pieChart').getContext('2d');
-      new Chart(ctx, { type: 'pie', data: { labels, datasets: [{ data, backgroundColor: colors }] } });
-    }
-    function makeWindow(el) {
-      let drag = false, sx, sy;
-      el.querySelector('.window-header').onmousedown = e => { drag = true; sx = e.clientX - el.offsetLeft; sy = e.clientY - el.offsetTop; document.onmousemove = e2 => { if (drag) { el.style.left = e2.clientX - sx + 'px'; el.style.top = e2.clientY - sy + 'px'; } }; document.onmouseup = () => { drag = false; document.onmousemove = null; }; };
-      const rz = document.createElement('div'); rz.className = 'resize-handle'; el.appendChild(rz);
-      let resize = false;
-      rz.onmousedown = e => { resize = true; document.onmousemove = e2 => { if (resize) { el.style.width = e2.clientX - el.offsetLeft + 'px'; el.style.height = e2.clientY - el.offsetTop + 'px'; } }; document.onmouseup = () => { resize = false; document.onmousemove = null; }; };
-    }
-    function renderBucketIcons() {
-      const dock = document.getElementById('bucketDock'); dock.innerHTML = '';
-      const totalWeight = buckets.reduce((sum, b) => sum + (b.weight || 0), 0) || 1;
-      buckets.forEach((b, i) => {
-        const el = document.createElement('div'); el.className = 'bucket-icon';
+// ---------------- Savings source auto-distribution logic ----------------
+function autoDistributeSavings(i) {
+    const b = buckets[i];
+    const savingsBalance = getSavingsBalance();
+    let totalPercent = b.sources.reduce((sum, s) => sum + (parseFloat(s.percent)||0), 0);
+    if (totalPercent === 0) totalPercent = 1; // prevent NaN
+    b.sources.forEach(s => {
+        let pct = parseFloat(s.percent) || 0;
+        s.amount = savingsBalance * pct / totalPercent;
+    });
+}
+// ---------------- End savings source auto-distribution -----------------
+
+function updateTopTotals() {
+    buckets.forEach((b, i) => { if (isSavingsBucket(b)) autoDistributeSavings(i); }); // auto-distribute Savings
+    const total = buckets.reduce((s, b) => s + calculateTotal(b), 0).toFixed(2);
+    const inc = totalIncome().toFixed(2);
+    document.getElementById('totalDisplay').innerText = `Total: $${total}`;
+    const iEl = document.getElementById('incomeDisplay'); iEl.innerText = `Income: $${inc}`;
+    iEl.className = parseFloat(total) > parseFloat(inc) ? 'over-budget' : '';
+    saveState();
+    renderBucketIcons();
+}
+function renderBucketIcons() {
+    const dock = document.getElementById('bucketDock');
+    dock.innerHTML = '';
+    const { allocations } = getBucketAllocations();
+    buckets.forEach((b, i) => {
+        const el = document.createElement('div');
+        el.className = 'bucket-icon';
+        el.setAttribute('draggable', 'true');
+        el.setAttribute('data-idx', i);
+
+        el.ondragstart = function (e) {
+            e.dataTransfer.setData('bucket-idx', i);
+            setTimeout(() => el.classList.add('dragging'), 0);
+        };
+        el.ondragend = function () {
+            el.classList.remove('dragging');
+        };
+        el.ondragover = function (e) {
+            e.preventDefault();
+            el.classList.add('drag-over');
+        };
+        el.ondragleave = function () {
+            el.classList.remove('drag-over');
+        };
+        el.ondrop = function (e) {
+            e.preventDefault();
+            el.classList.remove('drag-over');
+            const fromIdx = parseInt(e.dataTransfer.getData('bucket-idx'));
+            const toIdx = parseInt(el.getAttribute('data-idx'));
+            if (fromIdx === toIdx) return;
+            const moved = buckets.splice(fromIdx, 1)[0];
+            buckets.splice(toIdx, 0, moved);
+            saveState();
+            renderBucketIcons();
+            updateTopTotals();
+        };
+
         const spent = calculateTotal(b);
-        const allocated = income * ((b.weight || 0) / totalWeight);
+        let allocated;
+        if (isSavingsBucket(b)) {
+            allocated = getSavingsBalance();
+        } else {
+            allocated = allocations[i];
+        }
+        const percent = totalIncome() ? (allocated / totalIncome() * 100) : 0;
+        if (spent > allocated) {
+            el.classList.add('pulse-red');
+        }
         el.innerHTML = `
-          <i class="fa ${b.icon}" style="color:${b.color};font-size:24px;"></i>
-          <span>${b.name}</span>
-          <small>${spent.toFixed(2)} / ${allocated.toFixed(2)}</small>
+            <i class="fa ${b.icon}" style="color:${b.color};font-size:24px;"></i>
+            <span>${b.name}</span>
+            <small>
+                ${spent.toFixed(2)} / ${allocated.toFixed(2)}<br>
+                <span style="font-size:0.97em;opacity:0.8;">${percent.toFixed(1)}%</span>
+            </small>
         `;
         el.onclick = () => openBucketWindow(i);
         dock.appendChild(el);
-      });
+    });
+}
+function openSettings() {
+    if (document.getElementById('settings-win')) return;
+    const w = document.createElement('div'); w.id = 'settings-win'; w.className = 'window'; w.style.top = '10%'; w.style.left = '10%'; w.style.width = '350px';
+    w.innerHTML = `
+        <div class="window-header">
+        <span>Settings</span>
+        <button onclick="this.closest('.window').remove()">✖</button>
+        </div>
+        <label>
+        <input type="checkbox" id="themeToggle" ${theme === 'light' ? 'checked' : ''}/> Light Mode
+        </label><br>
+        <label style="display:flex;align-items:center;gap:0.5em;">
+        Monthly Income:
+        <button id="addIncomeBtn" style="background:transparent;color:#22b; font-size:1.2em; border:none; margin-left:0.25em; cursor:pointer;" title="Add income">+</button>
+        </label>
+        <div id="incomesList"></div>
+        <button onclick="openNewBucketForm()">Add New Bucket</button>
+        <div style="margin-top:1rem;display:flex;gap:0.5rem;">
+        <button onclick="exportJSON()">Export</button>
+        <input type="file" accept="application/json" onchange="importJSON(event)"/>
+        </div>
+        <div class="settings-actions">
+        <button class="purge-project-btn" onclick="purgeProject()">Purge Project</button>
+        <button onclick="saveSettings()">Save</button>
+        </div>
+    `;
+    document.body.appendChild(w);
+    makeWindow(w);
+    document.getElementById('themeToggle').onchange = e => { theme = e.target.checked ? 'light' : 'dark'; applyTheme(); };
+    renderIncomesList();
+    document.getElementById('addIncomeBtn').onclick = function() {
+        incomes.push(0);
+        renderIncomesList();
+    };
+    function renderIncomesList() {
+        const list = document.getElementById('incomesList');
+        list.innerHTML = incomes.map((val, idx) => `
+        <div style="display:flex;align-items:center;gap:0.3em;margin:0.2em 0;">
+            <input type="number" style="width:110px;" value="${val}" min="0" onchange="incomes[${idx}]=parseFloat(this.value)||0;updateTopTotals();saveState()" />
+            <button ${incomes.length === 1 ? 'disabled style="opacity:0.4;cursor:not-allowed;"':''}
+            onclick="if(incomes.length>1){incomes.splice(${idx},1);renderIncomesList();updateTopTotals();saveState();}else{this.blur();}">
+            🗑️
+            </button>
+        </div>
+        `).join('');
+    }
+}
+function purgeProject() {
+    if (confirm("Are you sure you want to purge all project data? This cannot be undone.")) {
+        confettiExplosion();
+        setTimeout(() => {
+            localStorage.clear();
+            location.reload();
+        }, 850);
+    }
+}
+function saveSettings() { updateTopTotals(); }
+function openNewBucketForm() {
+    if (document.getElementById('add-bucket-form')) return;
+    const form = document.createElement('div');
+    form.id = 'add-bucket-form';
+    form.className = 'window';
+    form.style.top = '15%';
+    form.style.left = '15%';
+    form.style.width = '300px';
+    const randColor = `#${Math.floor(Math.random()*16777215).toString(16).padStart(6,'0')}`;
+    form.innerHTML = `
+        <div class="window-header">
+        <span>New Bucket</span>
+        <button onclick="this.closest('.window').remove()">✖</button>
+        </div>
+        <label>Name:<input id="bucketName"/></label>
+        <label>Icon:<input id="bucketIcon"/></label>
+        <label>Color:<input type="color" width="15%" id="bucketColor" value="${randColor}"/></label>
+        <label>Weight:<input type="number" id="bucketWeight" value="1"/></label>
+        <div style="margin-top:1rem;display:flex;justify-content:space-between;">
+        <button onclick="createBucket()">Create</button>
+        <button onclick="this.closest('.window').remove()">Cancel</button>
+        </div>
+    `;
+    document.body.appendChild(form);
+    makeWindow(form);
+}
+function createBucket() {
+    const n = document.getElementById('bucketName').value || 'Bucket';
+    const ic = document.getElementById('bucketIcon').value || 'fa-box';
+    const co = document.getElementById('bucketColor').value;
+    const wt = parseFloat(document.getElementById('bucketWeight').value) || 1;
+    const isSavings = n.replace(/\s+/g, '').toLowerCase().includes('savings');
+    if (buckets.length === 0 && !isSavings) {
+        buckets.push({
+            name: "Savings",
+            icon: "fa-piggy-bank",
+            color: "#2cda7f",
+            weight: 0.1,
+            expenses: [],
+            sources: []
+        });
+    }
+    if (isSavings && buckets.some(isSavingsBucket)) {
+        alert("There is already a Savings bucket!");
+        return;
+    }
+    const newBucket = { name: n, icon: ic, color: co, weight: wt, expenses: [], sources: [] };
+    if (isSavings) newBucket.sources = [];
+    buckets.push(newBucket);
+    saveState();
+    renderBucketIcons();
+    updateTopTotals();
+    document.getElementById('add-bucket-form').remove();
+}
+function exportJSON() {
+    const data = { buckets, incomes, theme };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'budget.json';
+    a.click();
+}
+function importJSON(e) {
+    const r = new FileReader();
+    r.onload = () => {
+        const d = JSON.parse(r.result);
+        buckets.splice(0, buckets.length, ...(d.buckets || []));
+        incomes = Array.isArray(d.incomes) ? d.incomes : [d.income || 0];
+        theme = d.theme;
+        applyTheme(); renderBucketIcons(); updateTopTotals();
+        setTimeout(() => {
+            if (document.getElementById('settings-win')) {
+                const settingsWin = document.getElementById('settings-win');
+                if (settingsWin) openSettings();
+            }
+        }, 80);
+    };
+    r.readAsText(e.target.files[0]);
+}
+function addExpense(bucketIdx) {
+    buckets[bucketIdx].expenses.push({ name: "", amount: 0 });
+    saveState();
+    updateTopTotals();
+    refreshBucketWindow(bucketIdx);
+}
+function deleteExpense(bucketIdx, expIdx) {
+    const win = document.getElementById("bucket-win-" + bucketIdx);
+    if (win) confettiAtElement(win);
+    buckets[bucketIdx].expenses.splice(expIdx, 1);
+    saveState();
+    updateTopTotals();
+    refreshBucketWindow(bucketIdx);
+}
+function refreshBucketWindow(i) {
+    const b = buckets[i];
+    const win = document.getElementById("bucket-win-" + i);
+    if (!win) return;
+    if (isSavingsBucket(b)) {
+        autoDistributeSavings(i);
+        const savingsBalance = getSavingsBalance();
+        let sourcesTotal = (b.sources||[]).reduce((sum, src) => sum + parseFloat(src.amount||0), 0);
+        let pct = savingsBalance ? ((sourcesTotal / savingsBalance) * 100).toFixed(1) : 0;
+        let list = document.getElementById("sources-list-"+i);
+        if (list) {
+            const totalPct = (b.sources||[]).reduce((sum, s) => sum + (parseFloat(s.percent)||0), 0);
+            list.innerHTML = (b.sources||[]).map((src, idx) => `
+                <div style="display:flex;gap:0.5rem;align-items:center;">
+                    <input value="${src.name||""}" placeholder="Source Name"
+                        onchange="buckets[${i}].sources[${idx}].name=this.value;saveState();refreshBucketWindow(${i});" />
+                    <input type="number" style="width:45px" min="0" max="100"
+                        value="${src.percent||0}" 
+                        onchange="buckets[${i}].sources[${idx}].percent=parseFloat(this.value)||0;autoDistributeSavings(${i});saveState();refreshBucketWindow(${i});" /> %
+                    <span style="min-width:60px;">$${(src.amount||0).toFixed(2)}</span>
+                    <button onclick="deleteSource(${i},${idx})">🗑</button>
+                </div>
+            `).join("");
+            let sumEl = win.querySelector('.sources-sum');
+            if (sumEl) sumEl.innerHTML =
+                `Assigned: $${sourcesTotal.toFixed(2)} &nbsp;|&nbsp; Remaining: $${(savingsBalance - sourcesTotal).toFixed(2)}`;
+            let pb = win.querySelector(".progress-bar");
+            pb.style.width = pct + "%";
+            pb.style.background = "#2cda7f";
+            let balEl = win.querySelector(".bucket-total");
+            if (balEl) balEl.innerText = `Savings Balance: $${savingsBalance.toFixed(2)}`;
+            let ratioEl = win.querySelector('.bucket-ratio');
+            if (ratioEl) ratioEl.innerText = `(${totalIncome() ? ((savingsBalance/totalIncome())*100).toFixed(1) : "0"}%)`;
+            let pctWarn = win.querySelector('.percent-warning');
+            if (pctWarn) {
+                if (totalPct !== 100)
+                    pctWarn.innerHTML = `<span style="color:#f44;font-weight:bold;">Distribution does not sum to 100% (${totalPct}%)</span>`;
+                else
+                    pctWarn.innerHTML = '';
+            }
+        }
+    } else {
+        const total = calculateTotal(b).toFixed(2);
+        const { allocations } = getBucketAllocations();
+        const allocated = allocations[i];
+        const pct = allocated ? ((total / allocated) * 100).toFixed(1) : 0;
+        win.querySelector(".bucket-total").innerText = `Total: $${total}`;
+        let ratioEl = win.querySelector('.bucket-ratio');
+        if (ratioEl) ratioEl.innerText = `(${((allocated/totalIncome())*100).toFixed(1)}%)`;
+        win.querySelector(".progress-bar").style.width = `${pct}%`;
+        let list = document.getElementById("exp-list-" + i);
+        list.innerHTML = b.expenses
+            .map(
+                (e, idx) =>
+                    `<div style="display:flex;gap:0.5rem;align-items:center;"><input value="${e.name}" placeholder="Name" onchange="buckets[${i}].expenses[${idx}].name=this.value;saveState();" /><input type="number" style="width:70px" value="${e.amount}" onchange="buckets[${i}].expenses[${idx}].amount=parseFloat(this.value);saveState();updateTopTotals();" /><button onclick="deleteExpense(${i},${idx})">🗑</button></div>`
+            )
+            .join("");
+    }
+}
+function openBucketWindow(i) {
+    const b = buckets[i];
+    const id = `bucket-win-${i}`;
+    if (document.getElementById(id)) return;
+    const w = document.createElement("div");
+    w.id = id;
+    w.className = "window";
+    w.style.top = "20%";
+    w.style.left = "20%";
+    w.style.width = "300px";
+    w.style.border = "2px solid " + b.color;
+    if (isSavingsBucket(b)) {
+        autoDistributeSavings(i);
+        const savingsBalance = getSavingsBalance();
+        let sourcesTotal = (b.sources||[]).reduce((sum, src) => sum + parseFloat(src.amount||0), 0);
+        const pct = savingsBalance ? ((sourcesTotal / savingsBalance) * 100).toFixed(1) : 0;
+        const totalPct = (b.sources||[]).reduce((sum, s) => sum + (parseFloat(s.percent)||0), 0);
+        w.innerHTML = `
+        <div class="window-header">
+            <span>${b.name}</span>
+            <div>
+                <i class="fa fa-cog" onclick="toggleEditBucket(event, ${i})"></i>
+                <button onclick="this.closest('.window').remove()">✖</button>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:end;">
+          <div class="bucket-total">Savings Balance: $${savingsBalance.toFixed(2)}</div>
+          <div class="bucket-ratio" style="font-size:0.95em;opacity:0.7;">
+            (${totalIncome() ? ((savingsBalance/totalIncome())*100).toFixed(1) : "0"}%)
+          </div>
+        </div>
+        <div style="background:#333;border-radius:4px;height:8px;margin:5px 0;">
+          <div class="progress-bar" style="width:${pct}%;height:100%;background:#2cda7f;border-radius:4px;"></div>
+        </div>
+        <div id="sources-list-${i}" style="max-height:120px;overflow:auto;margin-bottom:5px;">
+        ${(b.sources||[]).map((src, idx) => `
+            <div style="display:flex;gap:0.5rem;align-items:center;">
+                <input value="${src.name||""}" placeholder="Source Name"
+                    onchange="buckets[${i}].sources[${idx}].name=this.value;saveState();refreshBucketWindow(${i});" />
+                <input type="number" style="width:45px" min="0" max="100"
+                    value="${src.percent||0}" 
+                    onchange="buckets[${i}].sources[${idx}].percent=parseFloat(this.value)||0;autoDistributeSavings(${i});saveState();refreshBucketWindow(${i});" /> %
+                <span style="min-width:60px;">$${(src.amount||0).toFixed(2)}</span>
+                <button onclick="deleteSource(${i},${idx})">🗑</button>
+            </div>
+        `).join("")}
+        </div>
+        <div>
+            <button onclick="addSource(${i})">+ Add Source</button>
+            <span id="sources-warning-${i}" style="color:#f44;font-weight:bold;"></span>
+        </div>
+        <div class="sources-sum" style="margin-top:3px;font-size:0.9em;">
+          Assigned: $${sourcesTotal.toFixed(2)} &nbsp;|&nbsp; Remaining: $${(savingsBalance - sourcesTotal).toFixed(2)}
+        </div>
+        <div class="percent-warning" style="margin-top:3px;font-size:0.9em;">
+          ${(totalPct !== 100) ? `<span style="color:#f44;font-weight:bold;">Distribution does not sum to 100% (${totalPct}%)</span>` : ''}
+        </div>
+        `;
+    } else {
+        const total = calculateTotal(b).toFixed(2);
+        const { allocations } = getBucketAllocations();
+        const allocated = allocations[i];
+        const pct = allocated ? ((total / allocated) * 100).toFixed(1) : 0;
+        w.innerHTML = `
+            <div class="window-header">
+                <span>${b.name}</span>
+                <div>
+                    <i class="fa fa-cog" onclick="toggleEditBucket(event, ${i})"></i>
+                    <button onclick="this.closest('.window').remove()">✖</button>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:end;">
+              <div class="bucket-total">Total: $${total}</div>
+              <div class="bucket-ratio" style="font-size:0.95em;opacity:0.7;">
+                (${((allocated/totalIncome())*100).toFixed(1)}%)
+              </div>
+            </div>
+            <div style="background:#333;border-radius:4px;height:8px;margin:5px 0;">
+            <div class="progress-bar" style="width:${pct}%;height:100%;background:${b.color};border-radius:4px;"></div>
+            </div>
+            <div id="exp-list-${i}" style="max-height:150px;overflow:auto;margin-bottom:5px;">
+            ${b.expenses.map((e, idx) => `
+                <div style="display:flex;gap:0.5rem;align-items:center;">
+                <input value="${e.name}" placeholder="Name"
+                    onchange="buckets[${i}].expenses[${idx}].name=this.value;saveState();refreshBucketWindow(${i});" />
+                <input type="number" style="width:70px" value="${e.amount}"
+                    onchange="buckets[${i}].expenses[${idx}].amount=parseFloat(this.value);saveState();updateTopTotals();refreshBucketWindow(${i});" />
+                <button onclick="deleteExpense(${i}, ${idx})">🗑</button>
+                </div>
+            `).join("")}
+            </div>
+            <button onclick="addExpense(${i})">+ Add Expense</button>
+        `;
+    }
+    document.body.appendChild(w);
+    makeWindow(w);
+}
+function addSource(i) {
+    const b = buckets[i];
+    if (!b.sources) b.sources = [];
+    // default percent: even split, or 0
+    let pct = 0;
+    const n = b.sources.length + 1;
+    if (n > 1) {
+        pct = Math.floor(100 / n);
+        b.sources.forEach(s => s.percent = pct);
+    }
+    b.sources.push({ name: '', amount: 0, percent: pct });
+    autoDistributeSavings(i);
+    saveState();
+    refreshBucketWindow(i);
+}
+function deleteSource(i, idx) {
+    const b = buckets[i];
+    if (!b.sources) return;
+    b.sources.splice(idx, 1);
+    autoDistributeSavings(i);
+    saveState();
+    refreshBucketWindow(i);
+}
+function editSourceAmount(i, idx, value) {
+    // No direct editing amount anymore for savings sources
+}
+function toggleEditBucket(evt, i) {
+    const id = "edit-win-" + i;
+    const ex = document.getElementById(id);
+    if (ex) return ex.remove();
+    openEditBucket(evt, i);
+}
+function openEditBucket(evt, i) {
+    const b = buckets[i];
+    const id = "edit-win-" + i;
+    if (document.getElementById(id)) return;
+    const w = document.createElement("div");
+    w.id = id;
+    w.className = "window";
+    const rect = evt.target.getBoundingClientRect();
+    w.style.top = rect.bottom + "px";
+    w.style.left = rect.left + "px";
+    w.style.width = "250px";
+    w.style.border = "2px solid " + b.color;
+    w.innerHTML = `
+<div class="window-header">
+  <span>Edit Bucket</span>
+  <button onclick="this.closest('.window').remove()">✖</button>
+</div>
+<label>Name:<input id="editName-${i}" value="${b.name}"/></label>
+<label>Icon:<input id="editIcon-${i}" value="${b.icon}"/></label>
+<label>Color:<input type="color" id="editColor-${i}" value="${b.color}"/></label>
+<label>Weight:<input type="number" id="editWeight-${i}" value="${b.weight}"/></label>
+<div style="margin-top:1rem;display:flex;justify-content:space-between;gap:0.5rem;">
+  <button onclick="saveBucketEdit(${i})">Save</button>
+  <button onclick="this.closest('.window').remove()">Cancel</button>
+  <button style="background:#d11a1aee;color:#fff;font-weight:bold;" onclick="deleteBucket(${i})">Delete Bucket</button>
+</div>
+`;
+    document.body.appendChild(w);
+    makeWindow(w);
+}
+function saveBucketEdit(i) {
+    const b = buckets[i];
+    const newName = document.getElementById(`editName-${i}`).value;
+    const isSavings = newName.replace(/\s+/g, '').toLowerCase().includes('savings');
+    if (isSavings && buckets.some((b2, idx) => idx!==i && isSavingsBucket(b2))) {
+        alert("There is already a Savings bucket!");
+        return;
+    }
+    b.name = newName;
+    b.icon = document.getElementById(`editIcon-${i}`).value;
+    b.color = document.getElementById(`editColor-${i}`).value;
+    b.weight = parseFloat(document.getElementById(`editWeight-${i}`).value) || 1;
+    saveState();
+    renderBucketIcons();
+    updateTopTotals();
+    const win = document.getElementById(`bucket-win-${i}`);
+    if (win) win.querySelector(".window-header span").innerText = b.name;
+    document.getElementById(`edit-win-${i}`).remove();
+}
+function deleteBucket(idx) {
+    if (!confirm("Delete this bucket and all its expenses? This cannot be undone.")) return;
+    const bucketWin = document.getElementById("bucket-win-" + idx);
+    if (bucketWin) confettiAtElement(bucketWin);
+    else confettiExplosion();
+    const editWin = document.getElementById("edit-win-" + idx);
+    if (bucketWin) bucketWin.remove();
+    if (editWin) editWin.remove();
+    buckets.splice(idx, 1);
+    saveState();
+    renderBucketIcons();
+    updateTopTotals();
+}
+function makeWindow(el) {
+    let drag = false, sx, sy;
+    el.querySelector(".window-header").onmousedown = (e) => {
+        drag = true;
+        sx = e.clientX - el.offsetLeft;
+        sy = e.clientY - el.offsetTop;
+        document.onmousemove = (e2) => {
+            if (drag) {
+                el.style.left = e2.clientX - sx + "px";
+                el.style.top = e2.clientY - sy + "px";
+            }
+        };
+        document.onmouseup = () => {
+            drag = false;
+            document.onmousemove = null;
+        };
+    };
+    const rz = document.createElement("div");
+    rz.className = "resize-handle";
+    el.appendChild(rz);
+    let resize = false;
+    rz.onmousedown = (e) => {
+        resize = true;
+        document.onmousemove = (e2) => {
+            if (resize) {
+                el.style.width = e2.clientX - el.offsetLeft + "px";
+                el.style.height = e2.clientY - el.offsetTop + "px";
+            }
+        };
+        document.onmouseup = () => {
+            resize = false;
+            document.onmousemove = null;
+        };
+    };
+}
+function openPieChart() {
+    if (document.getElementById("pie-win")) return;
+    const w = document.createElement("div");
+    w.id = "pie-win";
+    w.className = "window";
+    w.style.top = "15%";
+    w.style.left = "30%";
+    w.style.width = "400px";
+    w.innerHTML = `
+<div class="window-header"><span>Distribution</span><button onclick="this.closest('.window').remove()">✖</button></div>
+<canvas id="pieChart" width="360" height="360"></canvas>
+`;
+    document.body.appendChild(w);
+    makeWindow(w);
+
+    const inc = totalIncome() || 1;
+    const { allocations, savingsIdx } = getBucketAllocations();
+    let chartLabels = buckets.map(b => b.name);
+    let chartColors = buckets.map(b => b.color);
+    let chartData = allocations.slice();
+
+    // Find savings bucket index manually (if present)
+    let sIdx = -1;
+    for (let i = 0; i < buckets.length; ++i) {
+        if (isSavingsBucket(buckets[i])) {
+            sIdx = i;
+            break;
+        }
     }
 
-    function openSettings() {
-      if (document.getElementById('settings-win')) return;
-      const w = document.createElement('div'); w.id = 'settings-win'; w.className = 'window'; w.style.top = '10%'; w.style.left = '10%'; w.style.width = '320px';
-      w.innerHTML = `<div class="window-header"><span>Settings</span><button onclick="this.closest('.window').remove()">✖</button></div><label><input type="checkbox" id="themeToggle" ${theme==='light'?'checked':''}/> Light Mode</label><br><label>Monthly Income:<input type="number" id="incomeInput" value="${income}"/></label><br><button onclick="openNewBucketForm()">Add New Bucket</button><div style="margin-top:1rem;display:flex;gap:0.5rem;"><button onclick="exportJSON()">Export</button><input type="file" accept="application/json" onchange="importJSON(event)"/></div><div style="margin-top:0.5rem;display:flex;justify-content:flex-end;"><button onclick="saveSettings()">Save</button></div>`;
-      document.body.appendChild(w); makeWindow(w);
-      document.getElementById('themeToggle').onchange = e => { theme = e.target.checked ? 'light' : 'dark'; applyTheme(); };
+    // Force the savings slice to be the actual unassigned income
+    if (sIdx !== -1) {
+        chartData[sIdx] = getSavingsBalance();
+    } else {
+        chartLabels.push("Savings");
+        chartColors.push("#2cda7f");
+        chartData.push(0);
+        sIdx = chartData.length - 1;
     }
-    function saveSettings() { income = parseFloat(document.getElementById('incomeInput').value) || 0; updateTopTotals(); }
-    function openNewBucketForm() {
-      if (document.getElementById('add-bucket-form')) return;
-      const form = document.createElement('div'); form.id = 'add-bucket-form'; form.className = 'window'; form.style.top = '15%'; form.style.left = '15%'; form.style.width = '300px';
-      const randColor = `#${Math.floor(Math.random()*16777215).toString(16).padStart(6,'0')}`;
-      form.innerHTML = `<div class="window-header"><span>New Bucket</span><button onclick="this.closest('.window').remove()">✖</button></div><label>Name:<input id="bucketName"/></label><label>Icon:<input id="bucketIcon"/></label><label>Color:<input type="color" width="15%" id="bucketColor" value="${randColor}"/></label><label>Weight:<input type="number" id="bucketWeight" value="1"/></label><div style="margin-top:1rem;display:flex;justify-content:space-between;"><button onclick="createBucket()">Create</button><button onclick="this.closest('.window').remove()">Cancel</button></div>`;
-      document.body.appendChild(form); makeWindow(form);
-    }
-    function createBucket() { const n = document.getElementById('bucketName').value || 'Bucket'; const ic = document.getElementById('bucketIcon').value || 'fa-box'; const co = document.getElementById('bucketColor').value; const wt = parseFloat(document.getElementById('bucketWeight').value) || 1; buckets.push({ name: n, icon: ic, color: co, weight: wt, expenses: [] }); saveState(); renderBucketIcons(); updateTopTotals(); document.getElementById('add-bucket-form').remove(); }
-    function exportJSON() { const data = { buckets, income, theme }; const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'budget.json'; a.click(); }
-    function importJSON(e) { const r = new FileReader(); r.onload = () => { const d = JSON.parse(r.result); buckets.splice(0, buckets.length, ...d.buckets); income = d.income; theme = d.theme; applyTheme(); renderBucketIcons(); updateTopTotals(); }; r.readAsText(e.target.files[0]); }
-    function addExpense(bucketIdx) { buckets[bucketIdx].expenses.push({ name: '', amount: 0 }); saveState(); updateTopTotals(); refreshBucketWindow(bucketIdx); }
-    function deleteExpense(bucketIdx, expIdx) { buckets[bucketIdx].expenses.splice(expIdx, 1); saveState(); updateTopTotals(); refreshBucketWindow(bucketIdx); }
-    function refreshBucketWindow(i) { const b = buckets[i]; const win = document.getElementById('bucket-win-'+i); if (!win) return; const total = calculateTotal(b).toFixed(2); win.querySelector('.bucket-total').innerText = `Total: $${total}`; win.querySelector('.progress-bar').style.width = income?((total/income)*100).toFixed(1)+'%':'0%'; const list = document.getElementById('exp-list-'+i); list.innerHTML = b.expenses.map((e, idx) => `<div style="display:flex;gap:0.5rem;align-items:center;"><input value="${e.name}" placeholder="Name" onchange="buckets[${i}].expenses[${idx}].name=this.value;saveState();" /><input type="number" style="width:70px" value="${e.amount}" onchange="buckets[${i}].expenses[${idx}].amount=parseFloat(this.value);saveState();updateTopTotals();" /><button onclick="deleteExpense(${i},${idx})">🗑</button></div>`).join(''); }
-    function openBucketWindow(i) {
-  const b = buckets[i];
-  const id = `bucket-win-${i}`;
-  if (document.getElementById(id)) return;
-  const w = document.createElement('div');
-  w.id = id;
-  w.className = 'window';
-  w.style.top = '20%';
-  w.style.left = '20%';
-  w.style.width = '300px';
-  w.style.border = '2px solid ' + b.color;
-  const total = calculateTotal(b).toFixed(2);
-  const pct = income ? ((total / income) * 100).toFixed(1) : 0;
-  w.innerHTML = `
-    <div class="window-header">
-      <span>${b.name}</span>
-      <div>
-        <i class="fa fa-cog" onclick="toggleEditBucket(event, ${i})"></i>
-        <button onclick="this.closest('.window').remove()">✖</button>
-      </div>
-    </div>
-    <div class="bucket-total">Total: $${total}</div>
-    <div style="background:#333;border-radius:4px;height:8px;margin:5px 0;">
-      <div class="progress-bar" style="width:${pct}%;height:100%;background:${b.color};border-radius:4px;"></div>
-    </div>
-    <div id="exp-list-${i}" style="max-height:150px;overflow:auto;margin-bottom:5px;">
-      ${b.expenses.map((e, idx) => `
-        <div style="display:flex;gap:0.5rem;align-items:center;">
-          <input value="${e.name}" placeholder="Name"
-            onchange="buckets[${i}].expenses[${idx}].name=this.value;saveState();refreshBucketWindow(${i});" />
-          <input type="number" style="width:70px" value="${e.amount}"
-            onchange="buckets[${i}].expenses[${idx}].amount=parseFloat(this.value);saveState();updateTopTotals();refreshBucketWindow(${i});" />
-          <button onclick="deleteExpense(${i}, ${idx})">🗑</button>
-        </div>`).join('')}
-    </div>
-    <button onclick="addExpense(${i})">+ Add Expense</button>`;
-  document.body.appendChild(w);
-  makeWindow(w);
+
+    // Prevent negative/NaN
+    if (!isFinite(chartData[sIdx]) || chartData[sIdx] < 0) chartData[sIdx] = 0;
+
+    const data = chartData.map(a => (a / inc) * 100);
+
+    const ctx = document.getElementById("pieChart").getContext("2d");
+    new Chart(ctx, {
+        type: "pie",
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                data,
+                backgroundColor: chartColors
+            }]
+        },
+        options: {
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let raw = context.raw;
+                            let idx = context.dataIndex;
+                            let dollar = chartData[idx];
+                            return `${context.label}: ${raw.toFixed(1)}% ($${dollar.toFixed(2)})`;
+                        }
+                    }
+                },
+                legend: {
+                    labels: {
+                        generateLabels: function(chart) {
+                            const d = chart.data.datasets[0].data;
+                            const dollars = chartData;
+                            return chart.data.labels.map((lbl, i) => ({
+                                text: `${lbl}: ${d[i].toFixed(1)}% ($${dollars[i].toFixed(2)})`,
+                                fillStyle: chart.data.datasets[0].backgroundColor[i],
+                                strokeStyle: chart.data.datasets[0].backgroundColor[i],
+                                index: i
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+    });
 }
-    function toggleEditBucket(evt,i) { const id = 'edit-win-'+i; const ex = document.getElementById(id); if (ex) return ex.remove(); openEditBucket(evt,i); }
-    function openEditBucket(evt,i) { const b = buckets[i]; const id = 'edit-win-'+i; if (document.getElementById(id)) return; const w = document.createElement('div'); w.id = id; w.className = 'window'; const rect = evt.target.getBoundingClientRect(); w.style.top = rect.bottom + 'px'; w.style.left = rect.left + 'px'; w.style.width = '250px'; w.style.border = '2px solid '+b.color; w.innerHTML = `<div class="window-header"><span>Edit Bucket</span><button onclick="this.closest('.window').remove()">✖</button></div><label>Name:<input id="editName-${i}" value="${b.name}"/></label><label>Icon:<input id="editIcon-${i}" value="${b.icon}"/></label><label>Color:<input type="color" id="editColor-${i}" value="${b.color}"/></label><label>Weight:<input type="number" id="editWeight-${i}" value="${b.weight}"/></label><div style="margin-top:1rem;display:flex;justify-content:space-between;"><button onclick="saveBucketEdit(${i})">Save</button><button onclick="this.closest('.window').remove()">Cancel</button></div>`; document.body.appendChild(w); makeWindow(w); }
-    function saveBucketEdit(i) { const b = buckets[i]; b.name = document.getElementById(`editName-${i}`).value; b.icon = document.getElementById(`editIcon-${i}`).value; b.color = document.getElementById(`editColor-${i}`).value; b.weight = parseFloat(document.getElementById(`editWeight-${i}`).value)||1; saveState(); renderBucketIcons(); updateTopTotals(); const win = document.getElementById(`bucket-win-${i}`); if (win) win.querySelector('.window-header span').innerText = b.name; document.getElementById(`edit-win-${i}`).remove(); }
-    loadState(); applyTheme(); renderBucketIcons(); updateTopTotals();
-    VANTA.NET({ el: '#vanta-bg', color: 0x3a3a3a, backgroundColor: 0x000000 });
-  </script>
+loadState();
+applyTheme();
+renderBucketIcons();
+updateTopTotals();
+VANTA.NET({ el: "#vanta-bg", color: 0x3a3a3a, backgroundColor: 0x000000 });
+</script>
 </body>
 </html>
