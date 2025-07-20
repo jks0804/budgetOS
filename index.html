@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
     <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Budget Buckets v2</title>
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r121/three.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -19,8 +19,12 @@
                 font-family: "Segoe UI", sans-serif;
             }
             body.light {
-                background: #f0f0f0;
+                ignore-background: #F7F7F7;
                 color: #222;
+                /* initial background is Confetti */
+                background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgICAgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj4KCiAgPCEtLSBCYWNrZ3JvdW5kIC0tPgogIDxyZWN0IHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiBmaWxsPSIjRjdGN0Y3Ii8+CgogIDwhLS0gOTAncyBjb25mZXR0aSBiaXRzIC0tPgogIDxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjQiIGZpbGw9IiNGRjZFQzciLz4KICA8Y2lyY2xlIGN4PSI3NSIgY3k9IjMwIiByPSIzIiBmaWxsPSIjMDBGRkQxIi8+CiAgPGNpcmNsZSBjeD0iNTAiIGN5PSI4MCIgcj0iNSIgZmlsbD0iI0ZGRDcwMCIvPgoKICA8cG9seWdvbiBwb2ludHM9IjEwLDgwIDE1LDcwIDIwLDgwIiBmaWxsPSIjN0I2OEVFIi8+CiAgPHBvbHlnb24gcG9pbnRzPSI4MCwxNSA4NSwyNSA3NSwyNSIgZmlsbD0iI0ZGNDUwMCIvPgogIDxwb2x5Z29uIHBvaW50cz0iNDAsNTAgNDUsNDAgNTAsNTAiIGZpbGw9IiMwMEJGRkYiLz4KCiAgPHBhdGggZD0iTTYwLDYwIHE1LC01IDEwLDAgdDEwLDAiIHN0cm9rZT0iI0ZGMTQ5MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTTMwLDQwIHEzLC0zIDYsMCB0NiwwIiBzdHJva2U9IiMzMkNEMzIiIHN0cm9rZS13aWR0aD0iMS41IiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTTg1LDg1IHE0LC00IDgsMCIgc3Ryb2tlPSIjRkY4QzAwIiBzdHJva2Utd2lkdGg9IjEuNSIgZmlsbD0ibm9uZSIvPgoKICA8IS0tICJTdHJvaCIgd2F0ZXJtYXJrLCBzbGFudGVkICszMMKwIC0tPgogIDx0ZXh0IHg9Ijg0IiB5PSI0MCIKICAgICAgICB0ZXh0LWFuY2hvcj0ibWlkZGxlIgogICAgICAgIGZpbGw9IiMwMDAiCiAgICAgICAgZmlsbC1vcGFjaXR5PSIwLjA2IgogICAgICAgIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIKICAgICAgICBmb250LXNpemU9IjIwIgogICAgICAgIHRyYW5zZm9ybT0icm90YXRlKDMwIDUwIDUwKSI+CiAgICBTdHJvaAogIDwvdGV4dD4KCiAgPCEtLSBTZWNvbmQgY29weSwgb2Zmc2V0IG91dHNpZGUgdGhlIGJveCBmb3Igc2VhbWxlc3MgdGlsaW5nIC0tPgogIDx0ZXh0IHg9Ii0yNiIgeT0iNjUiCiAgICAgICAgdGV4dC1hbmNob3I9Im1pZGRsZSIKICAgICAgICBmaWxsPSIjMDAwIgogICAgICAgIGZpbGwtb3BhY2l0eT0iMC4wNiIKICAgICAgICBmb250LWZhbWlseT0iQXJpYWwsIHNhbnMtc2VyaWYiCiAgICAgICAgZm9udC1zaXplPSIyMCIKICAgICAgICB0cmFuc2Zvcm09InJvdGF0ZSgzMCAtMTAgODApIj4KICAgIFN0cm9oCiAgPC90ZXh0Pgo8L3N2Zz4K");
+                background-repeat: repeat;
+                background-color: transparent;
             }
             body.light .window {
                 background: rgba(255, 255, 255, 0.9);
@@ -52,6 +56,10 @@
             body.light #frosted-glass {
                 backdrop-filter: blur(18px) brightness(1.1) contrast(1.08) saturate(180%);
                 background: rgba(255, 255, 255, 0.4);
+                /* initial background is Confetti */
+                background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgICAgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj4KCiAgPCEtLSBCYWNrZ3JvdW5kIC0tPgogIDxyZWN0IHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiBmaWxsPSIjRjdGN0Y3Ii8+CgogIDwhLS0gOTAncyBjb25mZXR0aSBiaXRzIC0tPgogIDxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjQiIGZpbGw9IiNGRjZFQzciLz4KICA8Y2lyY2xlIGN4PSI3NSIgY3k9IjMwIiByPSIzIiBmaWxsPSIjMDBGRkQxIi8+CiAgPGNpcmNsZSBjeD0iNTAiIGN5PSI4MCIgcj0iNSIgZmlsbD0iI0ZGRDcwMCIvPgoKICA8cG9seWdvbiBwb2ludHM9IjEwLDgwIDE1LDcwIDIwLDgwIiBmaWxsPSIjN0I2OEVFIi8+CiAgPHBvbHlnb24gcG9pbnRzPSI4MCwxNSA4NSwyNSA3NSwyNSIgZmlsbD0iI0ZGNDUwMCIvPgogIDxwb2x5Z29uIHBvaW50cz0iNDAsNTAgNDUsNDAgNTAsNTAiIGZpbGw9IiMwMEJGRkYiLz4KCiAgPHBhdGggZD0iTTYwLDYwIHE1LC01IDEwLDAgdDEwLDAiIHN0cm9rZT0iI0ZGMTQ5MyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTTMwLDQwIHEzLC0zIDYsMCB0NiwwIiBzdHJva2U9IiMzMkNEMzIiIHN0cm9rZS13aWR0aD0iMS41IiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTTg1LDg1IHE0LC00IDgsMCIgc3Ryb2tlPSIjRkY4QzAwIiBzdHJva2Utd2lkdGg9IjEuNSIgZmlsbD0ibm9uZSIvPgoKICA8IS0tICJTdHJvaCIgd2F0ZXJtYXJrLCBzbGFudGVkICszMMKwIC0tPgogIDx0ZXh0IHg9Ijg0IiB5PSI0MCIKICAgICAgICB0ZXh0LWFuY2hvcj0ibWlkZGxlIgogICAgICAgIGZpbGw9IiMwMDAiCiAgICAgICAgZmlsbC1vcGFjaXR5PSIwLjA2IgogICAgICAgIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIKICAgICAgICBmb250LXNpemU9IjIwIgogICAgICAgIHRyYW5zZm9ybT0icm90YXRlKDMwIDUwIDUwKSI+CiAgICBTdHJvaAogIDwvdGV4dD4KCiAgPCEtLSBTZWNvbmQgY29weSwgb2Zmc2V0IG91dHNpZGUgdGhlIGJveCBmb3Igc2VhbWxlc3MgdGlsaW5nIC0tPgogIDx0ZXh0IHg9Ii0yNiIgeT0iNjUiCiAgICAgICAgdGV4dC1hbmNob3I9Im1pZGRsZSIKICAgICAgICBmaWxsPSIjMDAwIgogICAgICAgIGZpbGwtb3BhY2l0eT0iMC4wNiIKICAgICAgICBmb250LWZhbWlseT0iQXJpYWwsIHNhbnMtc2VyaWYiCiAgICAgICAgZm9udC1zaXplPSIyMCIKICAgICAgICB0cmFuc2Zvcm09InJvdGF0ZSgzMCAtMTAgODApIj4KICAgIFN0cm9oCiAgPC90ZXh0Pgo8L3N2Zz4K");
+                background-repeat: repeat;
+                background-color: transparent;
             }
             .desktop {
                 position: relative;
@@ -138,50 +146,72 @@
                 height: 330px;
                 min-height: 180px;
                 max-height: 85vh;
+                /* already present, but making sure */
+                position: relative;
             }
+
             .bucket-list-scroll {
                 flex: 1 1 auto;
                 overflow-y: auto;
+                min-height: 60px;
                 margin-bottom: 0.5em;
             }
+
             .bucket-actions {
                 flex-shrink: 0;
-                margin-top: 0.1em;
+                margin: 0;
+                padding-bottom: 0.2em;
                 display: flex;
                 align-items: flex-end;
                 justify-content: flex-end;
+                background: none;
+                position: relative;
+                bottom: 0;
             }
 
-            /* Savings bucket row improvements */
             .savings-source-row {
-                display: flex;
-                gap: 0.3em;
-                align-items: center;
-                width: 100%;
+                gap: 0.2em;
             }
+            .savings-source-row input,
+            .savings-source-row span {
+                font-size: 1em;
+            }
+
             .savings-source-row input[type="text"] {
                 min-width: 0;
-                width: 74px;
-                max-width: 34%;
+                width: 44px;
+                max-width: 48px;
                 font-size: 0.97em;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                padding-right: 2px;
             }
+
             .savings-source-row input[type="number"] {
-                width: 45px;
+                width: 70px; /* was 45px, more room for percent */
             }
+
             .savings-source-amt {
-                min-width: 64px;
-                max-width: 80px;
+                min-width: 80px; /* was 64px */
+                max-width: 100px; /* was 80px */
                 text-align: right;
                 font-size: 1em;
-                overflow: hidden;
+                overflow: visible;
+                white-space: nowrap;
             }
+
             .expense-row {
-            display: flex;
-            gap: 0.5rem;
-            align-items: center;
+                display: flex;
+                gap: 0.5rem;
+                align-items: center;
             }
-            .expense-row input[type="text"] { min-width: 0; width: 95px; }
-            .expense-row input[type="number"] { width: 65px; }
+            .expense-row input[type="text"] {
+                min-width: 0;
+                width: 95px;
+            }
+            .expense-row input[type="number"] {
+                width: 65px;
+            }
 
             @keyframes pulseRed {
                 from {
@@ -257,6 +287,31 @@
                 align-items: flex-end;
                 min-height: 2.5rem;
             }
+            .settings-actions button,
+            .settings-window-exports button {
+                min-width: 122px;
+                font-weight: 500;
+                font-size: 1em;
+            }
+
+            .settings-window-exports {
+                margin-top: 1.4rem;
+                display: flex;
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+            .settings-window-exports label {
+                font-weight: 600;
+            }
+            .settings-window-exports input[type="file"] {
+                margin-top: 4px;
+            }
+            .settings-window-exports .export-buttons {
+                display: flex;
+                gap: 0.7rem;
+            }
+
             .purge-project-btn {
                 position: absolute;
                 left: 0;
@@ -287,9 +342,9 @@
         <div id="frosted-glass"></div>
         <div class="desktop">
             <div class="menu-bar">
-                <div><button onclick="openSettings()">File</button></div>
+                <div><button type="button" onclick="openSettings()">File</button></div>
                 <div>
-                    <span id="totalDisplay" onclick="openPieChart()">Total: $0.00</span>
+                    <span id="savingsDisplay" onclick="openPieChart()">Savings: $0.00</span>
                     <span id="incomeDisplay" onclick="openPieChart()">Income: $0.00</span>
                 </div>
             </div>
@@ -457,12 +512,13 @@
                         autoDistributeSavings(i);
                     }
                 });
-                const total = buckets.reduce((s, b) => s + calculateTotal(b), 0).toFixed(2);
+                const savings = getSavingsBalance().toFixed(2);
                 const inc = totalIncome().toFixed(2);
-                document.getElementById("totalDisplay").innerText = `Total: $${total}`;
+                document.getElementById("savingsDisplay").innerText = `Savings: $${savings}`;
                 const iEl = document.getElementById("incomeDisplay");
                 iEl.innerText = `Income: $${inc}`;
-                iEl.className = parseFloat(total) > parseFloat(inc) ? "over-budget" : "";
+                iEl.className = parseFloat(savings) < 0 ? "over-budget" : "";
+
                 saveState();
                 renderBucketIcons();
             }
@@ -546,11 +602,20 @@
         <button id="addIncomeBtn" style="background:transparent;color:#22b; font-size:1.2em; border:none; margin-left:0.25em; cursor:pointer;" title="Add income">+</button>
         </label>
         <div id="incomesList"></div>
-        <button onclick="openNewBucketForm()">Add New Bucket</button>
-        <div style="margin-top:1rem;display:flex;gap:0.5rem;">
-        <button onclick="exportJSON()">Export</button>
-        <input type="file" accept="application/json" onchange="importJSON(event)"/>
+        <br>
+        <button onclick="openNewBucketForm()">Add New Bucket ➕</button>
+        <br>
+        <div class="settings-window-exports">
+            <label>
+                Import Project&nbsp;&nbsp;&nbsp;(JSON)
+                <input type="file" accept="application/json" onchange="importJSON(event)" />
+            </label>
+            <div class="export-buttons">
+                <button onclick="exportJSON()">Export as JSON</button>
+                <button onclick="exportCSV()">Export as CSV</button>
+            </div>
         </div>
+
         <div class="settings-actions">
         <button class="purge-project-btn" onclick="purgeProject()">Purge Project</button>
         <button onclick="saveSettings()">Save</button>
@@ -572,27 +637,55 @@
                     list.innerHTML = incomes
                         .map(
                             (val, idx) => `
-        <div style="display:flex;align-items:center;gap:0.3em;margin:0.2em 0;">
-            <input type="number" style="width:110px;" value="${val}" min="0" onchange="incomes[${idx}]=parseFloat(this.value)||0;updateTopTotals();saveState()" />
-            <button ${incomes.length === 1 ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ""}
-            onclick="if(incomes.length>1){incomes.splice(${idx},1);renderIncomesList();updateTopTotals();saveState();}else{this.blur();}">
-            🗑️
-            </button>
-        </div>
-        `
+                                <div style="display:flex;align-items:center;gap:0.3em;margin:0.2em 0;">
+                                    <input type="number" style="width:110px;" value="${val}" min="0"
+                                        onchange="incomes[${idx}]=parseFloat(this.value)||0;updateTopTotals();saveState()" />
+                                    <button class="remove-income-btn"
+                                        data-idx="${idx}"
+                                        ${incomes.length === 1 ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ""}>
+                                        🗑️
+                                    </button>
+                                </div>
+                            `
                         )
                         .join("");
+
+                    // Attach event listeners to all remove buttons
+                    list.querySelectorAll(".remove-income-btn").forEach((btn) => {
+                        btn.onclick = function () {
+                            const idx = parseInt(this.getAttribute("data-idx"));
+                            if (incomes.length > 1) {
+                                incomes.splice(idx, 1);
+                                saveState();
+                                renderIncomesList();
+                                updateTopTotals();
+                            }
+                        };
+                    });
                 }
             }
             function purgeProject() {
-                if (confirm("Are you sure you want to purge all project data? This cannot be undone.")) {
+                if (confirm("Are you sure you want to purge all incomes and buckets? This cannot be undone.")) {
                     confettiExplosion();
                     setTimeout(() => {
-                        localStorage.clear();
-                        location.reload();
+                        localStorage.removeItem("bb_buckets");
+                        localStorage.removeItem("bb_incomes");
+                        // If you stored income as "bb_income" for backward compatibility:
+                        localStorage.removeItem("bb_income");
+                        // Optionally, reset in-memory variables as well
+                        buckets.splice(0, buckets.length);
+                        incomes.splice(0, incomes.length, 0);
+                        saveState();
+                        // Update the UI immediately:
+                        renderBucketIcons();
+                        updateTopTotals();
+                        // Optionally close the settings window after purge:
+                        const win = document.getElementById("settings-win");
+                        if (win) win.remove();
                     }, 850);
                 }
             }
+
             function saveSettings() {
                 updateTopTotals();
             }
@@ -679,6 +772,36 @@
                 };
                 r.readAsText(e.target.files[0]);
             }
+
+            function exportCSV() {
+                let csv = "Bucket,Type,Name,Amount,Percent,Locked\n";
+                buckets.forEach((b) => {
+                    // Expenses
+                    (b.expenses || []).forEach((e) => {
+                        csv += `"${b.name}","Expense","${e.name || ""}",${e.amount || 0},,\n`;
+                    });
+                    // Sources (for Savings buckets)
+                    if (b.sources && b.sources.length) {
+                        b.sources.forEach((s) => {
+                            csv += `"${b.name}","Source","${s.name || ""}",${s.amount || 0},${s.percent || ""},${s.touched ? "Locked" : ""}\n`;
+                        });
+                    }
+                });
+                // Also output incomes
+                incomes.forEach((inc, idx) => {
+                    csv += `"Income","Income #${idx + 1}","","${inc}",,\n`;
+                });
+
+                // Download as file
+                const blob = new Blob([csv], { type: "text/csv" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = "budget.csv";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+
             function addExpense(bucketIdx) {
                 buckets[bucketIdx].expenses.push({ name: "", amount: 0 });
                 saveState();
@@ -734,7 +857,7 @@
                             )
                             .join("");
                         let sumEl = win.querySelector(".sources-sum");
-                        if (sumEl) sumEl.innerHTML = `Assigned: $${sourcesTotal.toFixed(2)} &nbsp;|&nbsp; Remaining: $${(savingsBalance - sourcesTotal).toFixed(2)}`;
+                        if (sumEl) sumEl.innerHTML = `Assigned: $${sourcesTotal.toFixed(2)} | Remaining: $${(savingsBalance - sourcesTotal).toFixed(2)}`;
                         let pb = win.querySelector(".progress-bar");
                         pb.style.width = pct + "%";
                         pb.style.background = "#2cda7f";
@@ -801,7 +924,7 @@
         <div style="background:#333;border-radius:4px;height:8px;margin:5px 0;">
           <div class="progress-bar" style="width:${pct}%;height:100%;background:#2cda7f;border-radius:4px;"></div>
         </div>
-        <div id="sources-list-${i}" style="max-height:120px;overflow:auto;margin-bottom:5px;">
+        <div id="sources-list-${i}" style="max-height:120px;overflow:auto;margin-bottom:5px;max-width:fit-content;">
         ${(b.sources || [])
             .map(
                 (src, idx) => `
@@ -817,7 +940,7 @@
                     autoDistributeSavings(${i});
                     saveState();
                     refreshBucketWindow(${i});" /> %
-                <span style="min-width:75px;max-width:80px;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:inline-block;">
+                <span style="min-width:75px;max-width:fit-content;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:inline-block;">
                     $${(src.amount || 0).toFixed(2)}
                 </span>
                 <button onclick="deleteSource(${i},${idx})" title="Delete Source">🗑</button>
@@ -833,8 +956,9 @@
         <div>
             <button onclick="addSource(${i})">+ Add Source</button>
             <span id="sources-warning-${i}" style="color:#f44;font-weight:bold;"></span>
-        </div>
-        <div class="sources-sum" style="margin-top:3px;font-size:0.9em;">
+        </div><div class="bucket-list-scroll" id="list-scroll-${i}"></div>
+        <div class="bucket-actions" id="actions-row-${i}"></div>
+        <div class="sources-sum" style="margin-top:3px;font-size:0.9em;"></div>
           Assigned: $${sourcesTotal.toFixed(2)} &nbsp;|&nbsp; Remaining: $${(savingsBalance - sourcesTotal).toFixed(2)}
         </div>
         <div class="percent-warning" style="margin-top:3px;font-size:0.9em;">
@@ -1082,5 +1206,22 @@
             updateTopTotals();
             VANTA.NET({ el: "#vanta-bg", color: 0x3a3a3a, backgroundColor: 0x000000 });
         </script>
+        <!-- Matomo -->
+        <script>
+        var _paq = window._paq = window._paq || [];
+        /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
+        _paq.push(["setCookieDomain", "*.stroh.io"]);
+        _paq.push(['trackPageView']);
+        _paq.push(['enableLinkTracking']);
+        (function() {
+            var u="//analytics.stroh.io/";
+            _paq.push(['setTrackerUrl', u+'matomo.php']);
+            _paq.push(['setSiteId', '1']);
+            var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+            g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+        })();
+        </script>
+        <noscript><p><img src="//analytics.stroh.io/matomo.php?idsite=1&amp;rec=1" style="border:0;" alt="" /></p></noscript>
+        <!-- End Matomo Code -->
     </body>
 </html>
