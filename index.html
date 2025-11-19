@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS</title>
+    <title>BudgetOS v22: Debt Destroyer</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -88,7 +88,7 @@
         /* Windows */
         .window {
             position: absolute;
-            width: 560px;
+            width: 600px;
             min-height: 250px;
             background: var(--win-bg);
             backdrop-filter: blur(24px);
@@ -195,6 +195,52 @@
             height: 4px;
         }
 
+        /* Strategy Toolbar */
+        .strategy-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(245, 158, 11, 0.1);
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .strat-label {
+            font-size: 0.75rem;
+            color: var(--debt);
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .strat-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .strat-btn {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .strat-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .strat-btn i {
+            margin-right: 4px;
+        }
+
         /* Row Styling */
         .row-item {
             background: rgba(255, 255, 255, 0.03);
@@ -253,7 +299,13 @@
 
         .row-item.underwater {
             border-left-color: #dc2626;
-            background: rgba(220, 38, 38, 0.1);
+            background: rgba(220, 38, 38, 0.15);
+        }
+
+        .row-item.target-focus {
+            border-left-width: 6px;
+            border-left-color: var(--success);
+            background: rgba(74, 222, 128, 0.15);
         }
 
         /* Meta Data Row */
@@ -274,12 +326,6 @@
         .meta-highlight {
             color: var(--success);
             font-weight: 600;
-            transition: 0.2s;
-        }
-
-        .meta-highlight:hover {
-            color: white;
-            text-shadow: 0 0 5px var(--success);
         }
 
         .meta-warn {
@@ -289,6 +335,21 @@
         .meta-danger {
             color: #fca5a5;
             font-weight: bold;
+            animation: pulseText 2s infinite;
+        }
+
+        @keyframes pulseText {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 1;
+            }
         }
 
         /* Inputs */
@@ -506,8 +567,8 @@
 <body>
     <canvas id="space-canvas"></canvas>
     <div id="top-bar">
-        <div style="font-weight:700; letter-spacing:1px;">budget<span style="color:var(--accent)">OS</span> <span
-                style="font-weight:400; opacity:0.5; font-size:0.8em;">  by Jon Stroh</span></div>
+        <div style="font-weight:700; letter-spacing:1px;">FLOW<span style="color:var(--accent)">OS</span> <span
+                style="font-weight:400; opacity:0.5; font-size:0.8em;">v22</span></div>
         <div style="display:flex; gap:25px;">
             <div class="metric">Income: <b id="disp-income">$0.00</b></div>
             <div class="metric">Fixed: <b id="disp-locked" style="color:var(--danger)">$0.00</b></div>
@@ -548,7 +609,7 @@
                 this.data.incomes = [5000];
                 this.data.buckets = [
                     {
-                        id: 'b_core_save', name: 'Future Fund', type: 'savings', color: '#a855f7', icon: 'fa-piggy-bank', weight: 10,
+                        id: 'b_core_save', name: 'Future Fund', type: 'savings', color: '#a855f7', icon: 'fa-piggy-bank', weight: 5,
                         expenses: [{ id: 1, name: 'General Savings', amount: 0, saved: 2000, goal: 0, weight: 5, locked: false }]
                     },
                     {
@@ -559,9 +620,10 @@
                         ]
                     },
                     {
-                        id: 'b_cc_debt', name: 'Debt Destroyer', type: 'debt', color: '#f59e0b', icon: 'fa-bomb', weight: 5,
+                        id: 'b_cc_debt', name: 'Debt Destroyer', type: 'debt', color: '#f59e0b', icon: 'fa-bomb', weight: 10,
                         expenses: [
-                            { id: 3, name: 'Visa', balance: 4500, apr: 19.5, amount: 0, weight: 10, locked: false, strategy: 'fixed' }
+                            { id: 3, name: 'High APR Card', balance: 2000, apr: 25, amount: 0, weight: 1, locked: false, strategy: 'fixed' },
+                            { id: 4, name: 'Low Bal Card', balance: 500, apr: 15, amount: 0, weight: 1, locked: false, strategy: 'fixed' }
                         ]
                     }
                 ];
@@ -598,6 +660,7 @@
                 this.totalIncome = this.data.incomes.reduce((a, b) => a + (parseFloat(b) || 0), 0);
                 let lockedTotal = 0;
 
+                // 1. Reset Unlocked Amounts & Calc Fixed
                 this.data.buckets.forEach(b => {
                     b.expenses.forEach(e => {
                         if (!e.locked) e.amount = 0;
@@ -608,6 +671,7 @@
                 this.availableFlow = Math.max(0, this.totalIncome - lockedTotal);
                 this.lockedTotal = lockedTotal;
 
+                // 2. Distribute Flow
                 const activeBuckets = this.data.buckets.filter(b => b.weight > 0 && b.expenses.some(e => !e.locked));
                 const totalBucketWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
                 let distributedFlow = 0;
@@ -628,6 +692,7 @@
                     });
                 }
 
+                // 3. Spillover
                 const remainingFlow = this.availableFlow - distributedFlow;
                 if (remainingFlow > 0.01) {
                     const savBucket = this.data.buckets.find(b => b.type === 'savings');
@@ -640,6 +705,7 @@
                     this.data.buckets.forEach(b => b.expenses.forEach(e => e.isSpillover = false));
                 }
 
+                // 4. Projections
                 this.data.buckets.forEach(b => {
                     b.expenses.forEach(e => {
                         if (b.type === 'debt') this.calcDebtProjection(e);
@@ -660,8 +726,8 @@
                 const bal = parseFloat(e.balance) || 0;
                 const rate = (parseFloat(e.apr) || 0) / 100 / 12;
                 const pmt = parseFloat(e.amount) || 0;
-
                 e.monthsToGoal = 0;
+
                 if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; }
                 if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
                 if (e.strategy === 'date') { e.meta = `Target: ${e.targetDate}`; e.status = "ok"; return; }
@@ -681,6 +747,8 @@
                         e.monthsToGoal = Math.ceil(bal / pmt);
                         e.meta = `Free in ${e.monthsToGoal} mo`;
                     }
+                    // Mark as Target Focus if it has very high weight relative to others
+                    if (e.weight >= 10 && !e.locked) e.status = 'focus';
                 }
             },
 
@@ -700,6 +768,35 @@
                 } else { e.meta = "Building Wealth"; }
             },
 
+            // --- STRATEGIC SORTING & AUTO-ALLOCATION ---
+            sortDebt(bucketId, strategy) {
+                const b = this.data.buckets.find(x => x.id === bucketId);
+                if (!b) return;
+
+                // 1. Sort
+                if (strategy === 'snowball') {
+                    b.expenses.sort((a, b) => (parseFloat(a.balance) || 0) - (parseFloat(b.balance) || 0));
+                } else if (strategy === 'avalanche') {
+                    b.expenses.sort((a, b) => (parseFloat(b.apr) || 0) - (parseFloat(a.apr) || 0));
+                }
+
+                // 2. Auto-Assign Flow Weights (The "Destroyer" Logic)
+                let targetFound = false;
+                b.expenses.forEach(e => {
+                    if (!e.locked) {
+                        if (!targetFound) {
+                            e.weight = 10; // Maximize Flow to top priority
+                            targetFound = true;
+                        } else {
+                            e.weight = 0; // Starve lower priorities (they just get min payments if locked, or 0)
+                        }
+                    }
+                });
+
+                this.save();
+            },
+
+            // CRUD
             addBucket(name, color, icon, weight, type) {
                 const newId = 'b_' + Date.now();
                 let defExp = [];
@@ -824,6 +921,20 @@
                     if (bucket.type === 'debt') rowsHtml = bucket.expenses.map(e => this.renderDebtRow(id, e)).join('');
                     else if (bucket.type === 'savings') rowsHtml = bucket.expenses.map(e => this.renderSavingsRow(id, e)).join('');
                     else rowsHtml = bucket.expenses.map(e => this.renderExpenseRow(id, e)).join('');
+
+                    let stratToolbar = '';
+                    if (bucket.type === 'debt') {
+                        stratToolbar = `
+                    <div class="strategy-toolbar">
+                        <div class="strat-label">Auto-Allocate Flow:</div>
+                        <div class="strat-actions">
+                            <button class="strat-btn" onclick="Store.sortDebt('${id}','snowball')"><i class="fas fa-snowflake"></i> Snowball</button>
+                            <button class="strat-btn" onclick="Store.sortDebt('${id}','avalanche')"><i class="fas fa-mountain"></i> Avalanche</button>
+                        </div>
+                    </div>
+                `;
+                    }
+
                     let gridHeader = '';
                     if (bucket.type === 'debt') gridHeader = `<div style="display:grid; grid-template-columns:24px 1fr 85px 45px 100px 24px; font-size:0.7rem; color:#94a3b8; padding:0 8px;"><div></div><div>NAME</div><div>BALANCE</div><div>APR</div><div>CONTROL</div><div></div></div>`;
                     else if (bucket.type === 'savings') gridHeader = `<div style="display:grid; grid-template-columns:24px 1fr 80px 80px 90px 24px; font-size:0.7rem; color:#94a3b8; padding:0 8px;"><div></div><div>NAME</div><div>SAVED</div><div>GOAL</div><div>FLOW</div><div></div></div>`;
@@ -839,6 +950,7 @@
                     <input type="range" min="0" max="10" step="1" value="${bucket.weight}" onchange="Store.data.buckets.find(x=>x.id=='${id}').weight = this.value; Store.save();">
                     <div style="font-weight:bold; color:var(--accent);">${bucket.weight}</div>
                 </div>
+                ${stratToolbar}
                 ${gridHeader}
                 <div style="max-height:250px; overflow-y:auto;">${rowsHtml}</div>
                 <button class="btn-action" onclick="Store.addItem('${id}')">+ Add Item</button>
@@ -857,7 +969,11 @@
             },
             renderDebtRow(bid, e) {
                 const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}', ${e.id}, 'amount', this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}', ${e.id}, 'weight', this.value)"></div>`;
-                const rowClass = e.status === 'danger' ? 'underwater' : (e.locked ? 'locked' : 'debt-row');
+
+                let rowClass = e.locked ? 'locked' : 'debt-row';
+                if (e.status === 'danger') rowClass = 'underwater';
+                if (e.status === 'focus') rowClass = 'target-focus';
+
                 const metaClass = e.status === 'danger' ? 'meta-danger' : 'meta-highlight';
                 const cursor = (e.monthsToGoal > 12) ? 'pointer' : 'default';
                 return `
