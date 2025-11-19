@@ -4,11 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS v23: Streamlined</title>
+    <title>BudgetOS v24: Debt Simulator</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
+        /* --- KEEP PREVIOUS CSS (v23) HERE --- */
         :root {
             --bg-dark: #0f172a;
             --win-bg: rgba(30, 41, 59, 0.98);
@@ -56,7 +57,6 @@
             z-index: 1;
         }
 
-        /* Top Bar */
         #top-bar {
             position: absolute;
             top: 0;
@@ -85,7 +85,6 @@
             color: var(--accent);
         }
 
-        /* Windows */
         .window {
             position: absolute;
             width: 600px;
@@ -140,7 +139,6 @@
             overflow-y: auto;
         }
 
-        /* Dashboard Header */
         .win-dashboard {
             display: flex;
             justify-content: space-between;
@@ -176,7 +174,6 @@
             background: var(--win-border);
         }
 
-        /* Controls */
         .priority-control {
             background: rgba(0, 0, 0, 0.3);
             padding: 10px;
@@ -195,7 +192,6 @@
             height: 4px;
         }
 
-        /* Row Styling */
         .row-item {
             background: rgba(255, 255, 255, 0.03);
             border-radius: 6px;
@@ -212,20 +208,18 @@
             background: rgba(255, 255, 255, 0.06);
         }
 
-        /* Grid Layouts */
         .grid-expense {
             grid-template-columns: 24px 30px 1fr 60px 80px 24px;
         }
 
         .grid-debt {
-            grid-template-columns: 24px 1fr 85px 45px 100px 24px;
+            grid-template-columns: 24px 1fr 85px 45px 100px 24px 24px;
         }
 
         .grid-savings {
             grid-template-columns: 24px 1fr 80px 80px 90px 24px;
         }
 
-        /* Status Colors */
         .row-item.locked {
             border-left-color: var(--danger);
             background: rgba(248, 113, 113, 0.05);
@@ -256,7 +250,6 @@
             background: rgba(220, 38, 38, 0.15);
         }
 
-        /* Meta Data Row */
         .row-meta {
             grid-column: 1 / -1;
             font-size: 0.75rem;
@@ -300,7 +293,6 @@
             }
         }
 
-        /* Inputs */
         .weight-input-wrapper {
             display: flex;
             align-items: center;
@@ -394,7 +386,6 @@
             background: rgba(255, 255, 255, 0.1);
         }
 
-        /* Wizard */
         .type-selector {
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
@@ -509,6 +500,53 @@
             width: 100%;
             margin-bottom: 20px;
         }
+
+        /* SIMULATOR STYLES */
+        .sim-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .sim-box {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .sim-box h4 {
+            margin: 0 0 5px 0;
+            font-size: 0.7rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .sim-val {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .sim-saved {
+            color: var(--success);
+            font-size: 0.9rem;
+            margin-top: 4px;
+        }
+
+        .sim-controls {
+            margin: 15px 0;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .sim-slider-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 5px;
+        }
     </style>
 </head>
 
@@ -516,7 +554,7 @@
     <canvas id="space-canvas"></canvas>
     <div id="top-bar">
         <div style="font-weight:700; letter-spacing:1px;">FLOW<span style="color:var(--accent)">OS</span> <span
-                style="font-weight:400; opacity:0.5; font-size:0.8em;">v23</span></div>
+                style="font-weight:400; opacity:0.5; font-size:0.8em;">v24</span></div>
         <div style="display:flex; gap:25px;">
             <div class="metric">Income: <b id="disp-income">$0.00</b></div>
             <div class="metric">Fixed: <b id="disp-locked" style="color:var(--danger)">$0.00</b></div>
@@ -545,76 +583,34 @@
             dbKey: 'budget_os_data',
 
             init() {
-                try {
-                    const saved = localStorage.getItem(this.dbKey);
-                    if (saved) { this.data = JSON.parse(saved); this.sanitize(); }
-                    else { this.seed(); }
-                } catch (e) { this.seed(); }
+                try { const saved = localStorage.getItem(this.dbKey); if (saved) { this.data = JSON.parse(saved); this.sanitize(); } else { this.seed(); } } catch (e) { this.seed(); }
                 this.calculate();
             },
 
             seed() {
                 this.data.incomes = [5000];
                 this.data.buckets = [
-                    {
-                        id: 'b_core_save', name: 'Future Fund', type: 'savings', color: '#a855f7', icon: 'fa-piggy-bank', weight: 10,
-                        expenses: [{ id: 1, name: 'General Savings', amount: 0, saved: 2000, goal: 0, weight: 5, locked: false }]
-                    },
-                    {
-                        id: 'b_bills', name: 'Monthly Bills', type: 'expense', color: '#f87171', icon: 'fa-home', weight: 0,
-                        expenses: [
-                            { id: 2, name: 'Rent', amount: 1600, locked: true, freq: 'mo' },
-                            { id: 5, name: 'Annual Vet', amount: 600, locked: true, freq: 'yr' }
-                        ]
-                    },
-                    {
-                        id: 'b_cc_debt', name: 'Debt Destroyer', type: 'debt', color: '#f59e0b', icon: 'fa-bomb', weight: 5,
-                        expenses: [
-                            { id: 3, name: 'Visa', balance: 4500, apr: 19.5, amount: 120, weight: 10, locked: true, strategy: 'fixed' },
-                            { id: 4, name: 'Mastercard', balance: 1200, apr: 24.99, amount: 0, weight: 1, locked: false, strategy: 'fixed' }
-                        ]
-                    }
+                    { id: 'b_savings', name: 'Future', type: 'savings', color: '#a855f7', icon: 'fa-piggy-bank', weight: 10, expenses: [{ id: 1, name: 'Savings', amount: 0, saved: 2000, goal: 10000, weight: 5, locked: false }] },
+                    { id: 'b_bills', name: 'Bills', type: 'expense', color: '#f87171', icon: 'fa-home', weight: 0, expenses: [{ id: 2, name: 'Rent', amount: 1600, locked: true, freq: 'mo' }] },
+                    { id: 'b_debt', name: 'Loans', type: 'debt', color: '#f59e0b', icon: 'fa-bomb', weight: 5, expenses: [{ id: 3, name: 'Visa', balance: 4500, apr: 19.5, amount: 120, weight: 10, locked: true }] }
                 ];
             },
 
             sanitize() {
                 if (!this.data.buckets) this.data.buckets = [];
                 this.data.buckets.forEach(b => {
-                    if (!b.type) b.type = 'expense';
-                    if (typeof b.weight === 'undefined') b.weight = 5;
-                    if (!b.expenses) b.expenses = [];
-                    b.expenses.forEach(e => {
-                        if (typeof e.locked === 'undefined') e.locked = true;
-                        if (typeof e.weight === 'undefined') e.weight = 1;
-                        if (typeof e.freq === 'undefined') e.freq = 'mo';
-                        if (b.type === 'debt' && typeof e.balance === 'undefined') e.balance = 0;
-                        if (b.type === 'savings' && typeof e.saved === 'undefined') e.saved = 0;
-                    });
+                    if (!b.type) b.type = 'expense'; if (typeof b.weight === 'undefined') b.weight = 5; if (!b.expenses) b.expenses = [];
+                    b.expenses.forEach(e => { if (typeof e.locked === 'undefined') e.locked = true; if (typeof e.weight === 'undefined') e.weight = 1; if (typeof e.freq === 'undefined') e.freq = 'mo'; if (b.type === 'debt' && typeof e.balance === 'undefined') e.balance = 0; if (b.type === 'savings' && typeof e.saved === 'undefined') e.saved = 0; });
                 });
             },
 
-            save() {
-                this.calculate();
-                localStorage.setItem(this.dbKey, JSON.stringify(this.data));
-                OS.refreshAll();
-            },
-
-            getMonthly(item) {
-                const amt = parseFloat(item.amount) || 0;
-                return item.freq === 'yr' ? amt / 12 : amt;
-            },
+            save() { this.calculate(); localStorage.setItem(this.dbKey, JSON.stringify(this.data)); OS.refreshAll(); },
+            getMonthly(item) { const amt = parseFloat(item.amount) || 0; return item.freq === 'yr' ? amt / 12 : amt; },
 
             calculate() {
                 this.totalIncome = this.data.incomes.reduce((a, b) => a + (parseFloat(b) || 0), 0);
                 let lockedTotal = 0;
-
-                this.data.buckets.forEach(b => {
-                    b.expenses.forEach(e => {
-                        if (!e.locked) e.amount = 0;
-                        else lockedTotal += this.getMonthly(e);
-                    });
-                });
-
+                this.data.buckets.forEach(b => { b.expenses.forEach(e => { if (!e.locked) e.amount = 0; else lockedTotal += this.getMonthly(e); }); });
                 this.availableFlow = Math.max(0, this.totalIncome - lockedTotal);
                 this.lockedTotal = lockedTotal;
 
@@ -627,13 +623,8 @@
                         const bucketShare = this.availableFlow * (parseInt(b.weight) / totalBucketWeight);
                         const activeItems = b.expenses.filter(e => !e.locked);
                         const totalItemWeight = activeItems.reduce((sum, i) => sum + (parseInt(i.weight) || 1), 0);
-
                         if (totalItemWeight > 0) {
-                            activeItems.forEach(item => {
-                                const alloc = bucketShare * ((parseInt(item.weight) || 1) / totalItemWeight);
-                                item.amount = alloc;
-                                distributedFlow += alloc;
-                            });
+                            activeItems.forEach(item => { const alloc = bucketShare * ((parseInt(item.weight) || 1) / totalItemWeight); item.amount = alloc; distributedFlow += alloc; });
                         }
                     });
                 }
@@ -646,16 +637,9 @@
                         spillItem.amount = (parseFloat(spillItem.amount) || 0) + remainingFlow;
                         spillItem.isSpillover = true;
                     }
-                } else {
-                    this.data.buckets.forEach(b => b.expenses.forEach(e => e.isSpillover = false));
-                }
+                } else { this.data.buckets.forEach(b => b.expenses.forEach(e => e.isSpillover = false)); }
 
-                this.data.buckets.forEach(b => {
-                    b.expenses.forEach(e => {
-                        if (b.type === 'debt') this.calcDebtProjection(e);
-                        if (b.type === 'savings') this.calcSavingsProjection(e);
-                    });
-                });
+                this.data.buckets.forEach(b => { b.expenses.forEach(e => { if (b.type === 'debt') this.calcDebtProjection(e); if (b.type === 'savings') this.calcSavingsProjection(e); }); });
 
                 if (document.getElementById('disp-income')) {
                     document.getElementById('disp-income').innerText = OS.fmt(this.totalIncome);
@@ -670,274 +654,198 @@
                 const bal = parseFloat(e.balance) || 0;
                 const rate = (parseFloat(e.apr) || 0) / 100 / 12;
                 const pmt = parseFloat(e.amount) || 0;
+                e.monthsToGoal = 0; e.interestPaid = 0;
 
-                e.monthsToGoal = 0;
                 if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; }
                 if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
-                if (e.strategy === 'date') { e.meta = `Target: ${e.targetDate}`; e.status = "ok"; return; }
 
                 const interest = bal * rate;
                 if (pmt <= interest) {
                     const deficit = (interest - pmt).toFixed(2);
-                    e.meta = `Short by $${deficit}/mo`;
-                    e.status = "danger";
+                    e.meta = `Short by $${deficit}/mo`; e.status = "danger";
                 } else {
                     e.status = "ok";
-                    if (rate > 0) {
-                        const n = -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate);
-                        e.monthsToGoal = Math.ceil(n);
-                        e.meta = `Free in ${e.monthsToGoal} mo`;
-                    } else {
-                        e.monthsToGoal = Math.ceil(bal / pmt);
-                        e.meta = `Free in ${e.monthsToGoal} mo`;
-                    }
+                    // Accurate NPER formula
+                    const n = -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate);
+                    e.monthsToGoal = Math.ceil(n);
+                    // Calc total interest
+                    e.totalInterest = (pmt * e.monthsToGoal) - bal;
+                    e.meta = `Free in ${e.monthsToGoal} mo`;
                 }
             },
 
             calcSavingsProjection(e) {
-                const goal = parseFloat(e.goal) || 0;
-                const saved = parseFloat(e.saved) || 0;
-                const monthly = parseFloat(e.amount) || 0;
+                const goal = parseFloat(e.goal) || 0; const saved = parseFloat(e.saved) || 0; const monthly = parseFloat(e.amount) || 0;
                 e.monthsToGoal = 0;
                 if (e.isSpillover) e.meta = "Catch-All Spillover";
                 else if (goal > 0) {
                     if (saved >= goal) e.meta = "Goal Reached! 🎯";
-                    else if (monthly > 0) {
-                        e.monthsToGoal = Math.ceil((goal - saved) / monthly);
-                        e.meta = `${e.monthsToGoal} mo to goal`;
-                    }
+                    else if (monthly > 0) { e.monthsToGoal = Math.ceil((goal - saved) / monthly); e.meta = `${e.monthsToGoal} mo to goal`; }
                     else e.meta = "No Contribution";
                 } else { e.meta = "Building Wealth"; }
             },
 
-            addBucket(name, color, icon, weight, type) {
-                const newId = 'b_' + Date.now();
-                let defExp = [];
-                if (type === 'debt') defExp = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true, strategy: 'fixed' }];
-                else if (type === 'savings') defExp = [{ id: Date.now(), name: 'Savings', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }];
-                else defExp = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }];
-                this.data.buckets.push({ id: newId, name, color, icon, weight: parseInt(weight), type, expenses: defExp });
-                this.save(); OS.renderDock(); return newId;
-            },
-            deleteBucket(id) {
-                if (confirm("Delete this bucket?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); }
-            },
-            addItem(bucketId) {
-                const b = this.data.buckets.find(x => x.id === bucketId);
-                const newItem = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true };
-                if (b.type === 'debt') { newItem.balance = 0; newItem.apr = 0; newItem.strategy = 'fixed'; }
-                if (b.type === 'savings') { newItem.saved = 0; newItem.goal = 0; newItem.locked = false; }
-                else { newItem.freq = 'mo'; }
-                b.expenses.push(newItem); this.save();
-            },
-            updateItem(bucketId, itemId, field, val) {
-                const b = this.data.buckets.find(x => x.id === bucketId);
-                const e = b.expenses.find(x => x.id === itemId);
-                if (e) {
-                    if (field === 'amount') { e.amount = parseFloat(val); e.locked = true; e.strategy = 'fixed'; }
-                    else e[field] = val;
+            // --- SIMULATION LOGIC ---
+            simulateDebt(e, extraPmt) {
+                const bal = parseFloat(e.balance);
+                const rate = (parseFloat(e.apr) || 0) / 100 / 12;
+                const basePmt = parseFloat(e.amount);
+                const newPmt = basePmt + extraPmt;
 
-                    if (b.type === 'debt' && (field === 'balance' || field === 'apr')) {
-                        const bal = parseFloat(e.balance) || 0;
-                        const rate = (parseFloat(e.apr) || 0);
-                        if (parseFloat(e.amount) === 0 && bal > 0) {
-                            const minPmt = (bal * (rate / 100 / 12)) + (bal * 0.01);
-                            e.amount = Math.max(25, Math.ceil(minPmt));
-                            e.locked = true;
-                        }
-                    }
-                    if (field === 'balance' && parseFloat(val) === 0 && b.type === 'debt') confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-                    this.save();
-                }
+                if (newPmt <= bal * rate) return { months: 999, interest: 99999 }; // Infinite
+
+                const n = -Math.log(1 - (rate * bal) / newPmt) / Math.log(1 + rate);
+                const months = Math.ceil(n);
+                const totalInterest = (newPmt * months) - bal;
+
+                return { months, interest: Math.max(0, totalInterest) };
             },
-            toggleLock(bucketId, itemId) {
-                const b = this.data.buckets.find(x => x.id === bucketId);
-                const e = b.expenses.find(x => x.id === itemId);
-                e.locked = !e.locked; if (!e.locked) e.weight = 1; this.save();
-            },
-            toggleFreq(bucketId, itemId) {
-                const b = this.data.buckets.find(x => x.id === bucketId);
-                const e = b.expenses.find(x => x.id === itemId);
-                if (e && e.locked) { e.freq = e.freq === 'yr' ? 'mo' : 'yr'; this.save(); }
-            },
-            deleteItem(bucketId, itemId) {
-                const b = this.data.buckets.find(x => x.id === bucketId);
-                if (b.expenses.length <= 1) return;
-                b.expenses = b.expenses.filter(x => x.id !== itemId); this.save();
-            },
-            exportData() {
-                const blob = new Blob([JSON.stringify(Store.data, null, 2)], { type: 'application/json' });
-                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `budget_os_backup.json`; a.click();
-            },
-            importData(input) {
-                const file = input.files[0]; if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (e) => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); alert("Import Successful"); location.reload(); } catch (err) { alert("Error"); } };
-                reader.readAsText(file);
-            }
+
+            // Actions
+            addBucket(name, color, icon, weight, type) { const newId = 'b_' + Date.now(); let defExp = []; if (type === 'debt') defExp = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; else if (type === 'savings') defExp = [{ id: Date.now(), name: 'Savings', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; else defExp = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; this.data.buckets.push({ id: newId, name, color, icon, weight: parseInt(weight), type, expenses: defExp }); this.save(); OS.renderDock(); return newId; },
+            deleteBucket(id) { if (confirm("Delete bucket?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); } },
+            addItem(bucketId) { const b = this.data.buckets.find(x => x.id === bucketId); const newItem = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { newItem.balance = 0; newItem.apr = 0; } if (b.type === 'savings') { newItem.saved = 0; newItem.goal = 0; newItem.locked = false; } else { newItem.freq = 'mo'; } b.expenses.push(newItem); this.save(); },
+            updateItem(bucketId, itemId, field, val) { const b = this.data.buckets.find(x => x.id === bucketId); const e = b.expenses.find(x => x.id === itemId); if (e) { if (field === 'amount') { e.amount = parseFloat(val); e.locked = true; } else e[field] = val; if (b.type === 'debt' && (field === 'balance' || field === 'apr')) { const bal = parseFloat(e.balance) || 0; const rate = parseFloat(e.apr) || 0; if (parseFloat(e.amount) === 0 && bal > 0) { e.amount = Math.max(25, Math.ceil((bal * (rate / 100 / 12)) + (bal * 0.01))); e.locked = true; } } if (field === 'balance' && parseFloat(val) === 0 && b.type === 'debt') confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } }); this.save(); } },
+            toggleLock(bucketId, itemId) { const b = this.data.buckets.find(x => x.id === bucketId); const e = b.expenses.find(x => x.id === itemId); e.locked = !e.locked; if (!e.locked) e.weight = 1; this.save(); },
+            toggleFreq(bucketId, itemId) { const b = this.data.buckets.find(x => x.id === bucketId); const e = b.expenses.find(x => x.id === itemId); if (e && e.locked) { e.freq = e.freq === 'yr' ? 'mo' : 'yr'; this.save(); } },
+            deleteItem(bucketId, itemId) { const b = this.data.buckets.find(x => x.id === bucketId); if (b.expenses.length <= 1) return; b.expenses = b.expenses.filter(x => x.id !== itemId); this.save(); },
+            exportData() { const blob = new Blob([JSON.stringify(Store.data, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `budget_os_backup.json`; a.click(); },
+            importData(input) { const file = input.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); alert("Import Successful"); location.reload(); } catch (err) { alert("Error"); } }; reader.readAsText(file); }
         };
 
         const OS = {
             windows: {}, zIndex: 10,
-            init() {
-                Store.init(); this.renderDock(); Background.init();
-                setInterval(() => document.getElementById('clock').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 1000);
-                window.addEventListener('mousemove', e => this.onDrag(e)); window.addEventListener('mouseup', e => this.endDrag(e));
-            },
+            init() { Store.init(); this.renderDock(); Background.init(); setInterval(() => document.getElementById('clock').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 1000); window.addEventListener('mousemove', e => this.onDrag(e)); window.addEventListener('mouseup', e => this.endDrag(e)); },
             fmt(n) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n); },
-            toggleTime(el, months, type) {
-                if (!months || months < 12) return;
-                if (el.innerText.includes('yr')) {
-                    el.innerText = type === 'debt' ? `Free in ${months} mo` : `${months} mo to goal`;
-                } else {
-                    const y = Math.floor(months / 12);
-                    const m = months % 12;
-                    const str = `${y} yr ${m > 0 ? m + ' mo' : ''}`;
-                    el.innerText = type === 'debt' ? `Free in ${str}` : `${str} to goal`;
-                }
-            },
-            renderDock() {
-                const d = document.getElementById('dock-apps'); d.innerHTML = '';
-                Store.data.buckets.forEach(b => {
-                    const el = document.createElement('div'); el.className = 'dock-icon';
-                    if (this.windows[b.id]) el.classList.add('open');
-                    el.id = `dock-${b.id}`;
-                    el.innerHTML = `<i class="fas ${b.icon}" style="color:${b.color}"></i><div class="dock-dot"></div>`;
-                    el.title = b.name; el.onclick = () => this.toggleWindow(b.id); d.appendChild(el);
+
+            // Debt Simulator Window
+            openSimulator(bucketId, itemId) {
+                const b = Store.data.buckets.find(x => x.id === bucketId);
+                const e = b.expenses.find(x => x.id === itemId);
+                const id = `sim-${itemId}`;
+                if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
+
+                this.createWindow(id, `Simulator: ${e.name}`, 'fa-rocket', '#f59e0b', () => {
+                    // Initial Calculation
+                    const current = Store.simulateDebt(e, 0);
+
+                    return `
+                <div id="sim-content-${itemId}">
+                    <div style="font-size:0.9rem; margin-bottom:10px; text-align:center; opacity:0.8;">
+                        Current Balance: <b style="color:white">${this.fmt(e.balance)}</b> at <b>${e.apr}%</b> APR
+                    </div>
+                    <div class="sim-comparison">
+                        <div class="sim-box" style="border:1px solid rgba(255,255,255,0.1)">
+                            <h4>Current Path</h4>
+                            <div class="sim-val">${current.months} mo</div>
+                            <div style="font-size:0.8rem; opacity:0.7;">Total Interest: ${this.fmt(current.interest)}</div>
+                        </div>
+                        <div class="sim-box" style="border:1px solid var(--success); background:rgba(74, 222, 128, 0.1)">
+                            <h4>Accelerated</h4>
+                            <div class="sim-val" id="sim-new-months">${current.months} mo</div>
+                            <div class="sim-saved" id="sim-interest-saved">Saved: $0.00</div>
+                        </div>
+                    </div>
+
+                    <div class="sim-controls">
+                        <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                            <span>Extra Monthly Payment</span>
+                            <b style="color:var(--accent)" id="sim-extra-disp">$0</b>
+                        </div>
+                        <div class="sim-slider-row">
+                            <input type="range" min="0" max="1000" step="10" value="0" 
+                                oninput="OS.updateSim('${bucketId}', ${e.id}, this.value)">
+                        </div>
+                    </div>
+                    
+                    <button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" 
+                        onclick="OS.applySim('${bucketId}', ${e.id})">Make it Happen</button>
+                </div>
+            `;
                 });
             },
-            toggleWindow(id) {
-                const win = document.getElementById(`win-${id}`);
-                if (win) {
-                    if (win.style.display === 'none') { win.style.display = 'flex'; this.bringToFront(id); }
-                    else { if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; document.getElementById(`dock-${id}`).classList.remove('open'); } else { this.bringToFront(id); } }
-                } else { this.openBucketWindow(id); }
+
+            updateSim(bucketId, itemId, extraVal) {
+                const b = Store.data.buckets.find(x => x.id === bucketId);
+                const e = b.expenses.find(x => x.id === itemId);
+                const extra = parseFloat(extraVal);
+
+                document.getElementById('sim-extra-disp').innerText = `+${this.fmt(extra)}`;
+
+                const current = Store.simulateDebt(e, 0);
+                const newScen = Store.simulateDebt(e, extra);
+
+                document.getElementById('sim-new-months').innerText = `${newScen.months} mo`;
+                const saved = current.interest - newScen.interest;
+                document.getElementById('sim-interest-saved').innerText = `Save ${this.fmt(saved)}`;
+
+                // Temporarily store simulated value
+                e.simulatedExtra = extra;
             },
+
+            applySim(bucketId, itemId) {
+                const b = Store.data.buckets.find(x => x.id === bucketId);
+                const e = b.expenses.find(x => x.id === itemId);
+                if (e.simulatedExtra > 0) {
+                    e.amount = parseFloat(e.amount) + e.simulatedExtra;
+                    e.locked = true; // Lock the new higher payment
+                    Store.save();
+                    this.closeWindow(`sim-${itemId}`);
+                }
+            },
+
+            // Main Logic
+            renderDock() { const d = document.getElementById('dock-apps'); d.innerHTML = ''; Store.data.buckets.forEach(b => { const el = document.createElement('div'); el.className = 'dock-icon'; if (this.windows[b.id]) el.classList.add('open'); el.id = `dock-${b.id}`; el.innerHTML = `<i class="fas ${b.icon}" style="color:${b.color}"></i><div class="dock-dot"></div>`; el.title = b.name; el.onclick = () => this.toggleWindow(b.id); d.appendChild(el); }); },
+            toggleWindow(id) { const win = document.getElementById(`win-${id}`); if (win) { if (win.style.display === 'none') { win.style.display = 'flex'; this.bringToFront(id); } else { if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; document.getElementById(`dock-${id}`).classList.remove('open'); } else { this.bringToFront(id); } } } else { this.openBucketWindow(id); } },
+
             openBucketWindow(id) {
                 const b = Store.data.buckets.find(x => x.id === id);
                 if (!b) return;
                 this.createWindow(id, b.name, b.icon, b.color, () => {
                     const bucket = Store.data.buckets.find(x => x.id === id);
-
                     let d1_Lbl = "Total", d1_Val = "$0", d2_Lbl = "Monthly", d2_Val = "$0";
-                    if (bucket.type === 'debt') {
-                        d1_Lbl = "Total Debt"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.balance) || 0), 0));
-                        d2_Lbl = "Monthly Payoff"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0));
-                    } else if (bucket.type === 'savings') {
-                        d1_Lbl = "Total Saved"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.saved) || 0), 0));
-                        d2_Lbl = "Monthly Inflow"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0));
-                    } else {
-                        d1_Lbl = "Locked"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (x.locked ? Store.getMonthly(x) : 0), 0));
-                        d2_Lbl = "Total Allocation"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + Store.getMonthly(x), 0));
-                    }
+                    if (bucket.type === 'debt') { d1_Lbl = "Total Debt"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.balance) || 0), 0)); d2_Lbl = "Monthly Payoff"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0)); }
+                    else if (bucket.type === 'savings') { d1_Lbl = "Total Saved"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.saved) || 0), 0)); d2_Lbl = "Monthly Inflow"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0)); }
+                    else { d1_Lbl = "Locked"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (x.locked ? Store.getMonthly(x) : 0), 0)); d2_Lbl = "Total Allocation"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + Store.getMonthly(x), 0)); }
+
                     let rowsHtml = '';
                     if (bucket.type === 'debt') rowsHtml = bucket.expenses.map(e => this.renderDebtRow(id, e)).join('');
                     else if (bucket.type === 'savings') rowsHtml = bucket.expenses.map(e => this.renderSavingsRow(id, e)).join('');
                     else rowsHtml = bucket.expenses.map(e => this.renderExpenseRow(id, e)).join('');
 
                     let gridHeader = '';
-                    if (bucket.type === 'debt') gridHeader = `<div style="display:grid; grid-template-columns:24px 1fr 85px 45px 100px 24px; font-size:0.7rem; color:#94a3b8; padding:0 8px;"><div></div><div>NAME</div><div>BALANCE</div><div>APR</div><div>CONTROL</div><div></div></div>`;
+                    if (bucket.type === 'debt') gridHeader = `<div style="display:grid; grid-template-columns:24px 1fr 85px 45px 100px 24px 24px; font-size:0.7rem; color:#94a3b8; padding:0 8px;"><div></div><div>NAME</div><div>BALANCE</div><div>APR</div><div>CONTROL</div><div></div><div></div></div>`;
                     else if (bucket.type === 'savings') gridHeader = `<div style="display:grid; grid-template-columns:24px 1fr 80px 80px 90px 24px; font-size:0.7rem; color:#94a3b8; padding:0 8px;"><div></div><div>NAME</div><div>SAVED</div><div>GOAL</div><div>FLOW</div><div></div></div>`;
                     else gridHeader = `<div style="display:grid; grid-template-columns:24px 30px 1fr 60px 80px 24px; font-size:0.7rem; color:#94a3b8; padding:0 8px;"><div></div><div>FREQ</div><div>NAME</div><div>CTRL</div><div>AMT</div><div></div></div>`;
                     return `
-                <div class="win-dashboard">
-                    <div class="dash-item"><div class="dash-label">${d1_Lbl}</div><div class="dash-value" style="color:${b.color}">${d1_Val}</div></div>
-                    <div class="dash-sep"></div>
-                    <div class="dash-item"><div class="dash-label">${d2_Lbl}</div><div class="dash-value">${d2_Val}</div></div>
-                </div>
-                <div class="priority-control">
-                    <div style="font-size:0.8rem; color:#94a3b8; white-space:nowrap;">FLOW PRIORITY</div>
-                    <input type="range" min="0" max="10" step="1" value="${bucket.weight}" onchange="Store.data.buckets.find(x=>x.id=='${id}').weight = this.value; Store.save();">
-                    <div style="font-weight:bold; color:var(--accent);">${bucket.weight}</div>
-                </div>
-                ${gridHeader}
-                <div style="max-height:250px; overflow-y:auto;">${rowsHtml}</div>
-                <button class="btn-action" onclick="Store.addItem('${id}')">+ Add Item</button>
-                <button class="btn-action" style="border-color:#fca5a5; color:#fca5a5;" onclick="Store.deleteBucket('${id}')">Delete Project</button>
+                <div class="win-dashboard"><div class="dash-item"><div class="dash-label">${d1_Lbl}</div><div class="dash-value" style="color:${b.color}">${d1_Val}</div></div><div class="dash-sep"></div><div class="dash-item"><div class="dash-label">${d2_Lbl}</div><div class="dash-value">${d2_Val}</div></div></div>
+                <div class="priority-control"><div style="font-size:0.8rem; color:#94a3b8; white-space:nowrap;">FLOW PRIORITY</div><input type="range" min="0" max="10" step="1" value="${bucket.weight}" onchange="Store.data.buckets.find(x=>x.id=='${id}').weight = this.value; Store.save();"><div style="font-weight:bold; color:var(--accent);">${bucket.weight}</div></div>
+                ${gridHeader}<div style="max-height:250px; overflow-y:auto;">${rowsHtml}</div>
+                <button class="btn-action" onclick="Store.addItem('${id}')">+ Add Item</button><button class="btn-action" style="border-color:#fca5a5; color:#fca5a5;" onclick="Store.deleteBucket('${id}')">Delete Project</button>
             `;
                 });
             },
             renderExpenseRow(bid, e) {
-                const isAnnual = e.freq === 'yr';
-                const freqBtn = e.locked ? `<button class="freq-btn ${isAnnual ? 'yr' : ''}" onclick="Store.toggleFreq('${bid}', ${e.id})">${isAnnual ? 'YR' : 'MO'}</button>` : `<div style="width:30px;"></div>`;
-                const ctrl = e.locked ? `<div style="width:1px"></div>` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}', ${e.id}, 'weight', this.value)"></div>`;
-                const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}', ${e.id}, 'amount', this.value)">` : `<input value="${(e.amount || 0).toFixed(2)}" readonly style="color:var(--accent); font-weight:bold; text-align:right;">`;
-                let meta = '';
-                if (e.locked && isAnnual) meta = `<div class="row-meta"><span class="meta-warn">Annual Bill</span><span>/12 = ${this.fmt(e.amount / 12)}/mo</span></div>`;
+                const isAnnual = e.freq === 'yr'; const freqBtn = e.locked ? `<button class="freq-btn ${isAnnual ? 'yr' : ''}" onclick="Store.toggleFreq('${bid}', ${e.id})">${isAnnual ? 'YR' : 'MO'}</button>` : `<div style="width:30px;"></div>`; const ctrl = e.locked ? `<div style="width:1px"></div>` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}', ${e.id}, 'weight', this.value)"></div>`; const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}', ${e.id}, 'amount', this.value)">` : `<input value="${(e.amount || 0).toFixed(2)}" readonly style="color:var(--accent); font-weight:bold; text-align:right;">`; let meta = ''; if (e.locked && isAnnual) meta = `<div class="row-meta"><span class="meta-warn">Annual Bill</span><span>/12 = ${this.fmt(e.amount / 12)}/mo</span></div>`;
                 return `<div class="row-item grid-expense ${e.locked ? 'locked' : 'flow'}"><button class="btn-icon" onclick="Store.toggleLock('${bid}', ${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button>${freqBtn}<input type="text" value="${e.name}" placeholder="Label" onchange="Store.updateItem('${bid}', ${e.id}, 'name', this.value)">${ctrl} ${inp}<button class="btn-icon" style="color:rgba(255,255,255,0.3);" onclick="Store.deleteItem('${bid}', ${e.id})">×</button>${meta}</div>`;
             },
             renderDebtRow(bid, e) {
                 const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}', ${e.id}, 'amount', this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}', ${e.id}, 'weight', this.value)"></div>`;
-                const rowClass = e.status === 'danger' ? 'underwater' : (e.locked ? 'locked' : 'debt-row');
-                const metaClass = e.status === 'danger' ? 'meta-danger' : 'meta-highlight';
-                const cursor = (e.monthsToGoal > 12) ? 'pointer' : 'default';
-                return `
-            <div class="row-item grid-debt ${rowClass}">
-                <button class="btn-icon" onclick="Store.toggleLock('${bid}', ${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button>
-                <input type="text" value="${e.name}" placeholder="Name" onchange="Store.updateItem('${bid}', ${e.id}, 'name', this.value)">
-                <input type="number" value="${e.balance}" placeholder="Bal" onchange="Store.updateItem('${bid}', ${e.id}, 'balance', this.value)">
-                <input type="number" value="${e.apr}" placeholder="%" onchange="Store.updateItem('${bid}', ${e.id}, 'apr', this.value)">
-                ${inp}
-                <button class="btn-icon" style="color:rgba(255,255,255,0.3);" onclick="Store.deleteItem('${bid}', ${e.id})">×</button>
-                <div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow Pay'} ${this.fmt(e.amount)}</span><span class="${metaClass}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
-            </div>
-        `;
+                const rowClass = e.status === 'danger' ? 'underwater' : (e.locked ? 'locked' : 'debt-row'); const metaClass = e.status === 'danger' ? 'meta-danger' : 'meta-highlight';
+                return `<div class="row-item grid-debt ${rowClass}"><button class="btn-icon" onclick="Store.toggleLock('${bid}', ${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button><input type="text" value="${e.name}" placeholder="Name" onchange="Store.updateItem('${bid}', ${e.id}, 'name', this.value)"><input type="number" value="${e.balance}" placeholder="Bal" onchange="Store.updateItem('${bid}', ${e.id}, 'balance', this.value)"><input type="number" value="${e.apr}" placeholder="%" onchange="Store.updateItem('${bid}', ${e.id}, 'apr', this.value)">${inp}<button class="btn-icon" style="color:var(--warning)" onclick="OS.openSimulator('${bid}', ${e.id})" title="Simulate Payoff"><i class="fas fa-rocket"></i></button><button class="btn-icon" style="color:rgba(255,255,255,0.3);" onclick="Store.deleteItem('${bid}', ${e.id})">×</button><div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow Pay'} ${this.fmt(e.amount)}</span><span class="${metaClass}">${e.meta || '-'}</span></div></div>`;
             },
             renderSavingsRow(bid, e) {
                 const flowInp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}', ${e.id}, 'amount', this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}', ${e.id}, 'weight', this.value)"></div>`;
-                const cursor = (e.monthsToGoal > 12) ? 'pointer' : 'default';
-                return `<div class="row-item grid-savings savings-row ${e.isSpillover ? 'spillover' : ''}"><button class="btn-icon" onclick="Store.toggleLock('${bid}', ${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button><input type="text" value="${e.name}" placeholder="Goal" onchange="Store.updateItem('${bid}', ${e.id}, 'name', this.value)"><input type="number" value="${e.saved}" placeholder="Saved" onchange="Store.updateItem('${bid}', ${e.id}, 'saved', this.value)"><input type="number" value="${e.goal}" placeholder="Goal" onchange="Store.updateItem('${bid}', ${e.id}, 'goal', this.value)">${flowInp}<button class="btn-icon" onclick="Store.deleteItem('${bid}', ${e.id})">×</button><div class="row-meta"><span>${e.isSpillover ? 'Spillover' : 'Flow'}: ${this.fmt(e.amount)}</span><span class="meta-highlight" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'save')">${e.meta || '-'}</span></div></div>`;
+                return `<div class="row-item grid-savings savings-row ${e.isSpillover ? 'spillover' : ''}"><button class="btn-icon" onclick="Store.toggleLock('${bid}', ${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button><input type="text" value="${e.name}" placeholder="Goal" onchange="Store.updateItem('${bid}', ${e.id}, 'name', this.value)"><input type="number" value="${e.saved}" placeholder="Saved" onchange="Store.updateItem('${bid}', ${e.id}, 'saved', this.value)"><input type="number" value="${e.goal}" placeholder="Goal" onchange="Store.updateItem('${bid}', ${e.id}, 'goal', this.value)">${flowInp}<button class="btn-icon" onclick="Store.deleteItem('${bid}', ${e.id})">×</button><div class="row-meta"><span>${e.isSpillover ? 'Spillover' : 'Flow'}: ${this.fmt(e.amount)}</span><span class="meta-highlight">${e.meta || '-'}</span></div></div>`;
             },
-            createBucketPrompt() {
-                const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
-                const icons = ['fa-folder', 'fa-home', 'fa-car', 'fa-utensils', 'fa-bolt', 'fa-mobile-alt', 'fa-heart', 'fa-gamepad', 'fa-plane', 'fa-shopping-cart', 'fa-tshirt', 'fa-graduation-cap', 'fa-piggy-bank', 'fa-chart-line', 'fa-gift', 'fa-baby', 'fa-paw', 'fa-credit-card'];
-                const iconGridHTML = icons.map(ic => `<div class="icon-option ${ic === 'fa-folder' ? 'selected' : ''}" onclick="OS.selectIcon(this, '${ic}', '${id}')"><i class="fas ${ic}"></i></div>`).join('');
-                this.createWindow(id, 'New Project', 'fa-plus', '#fff', () => `
-            <input type="hidden" id="nb-type" value="expense">
-            <input type="hidden" id="nb-icon-${id}" value="fa-folder">
-            <div class="type-selector">
-                <div class="type-card selected" onclick="OS.selectType(this, 'expense')"><i class="fas fa-file-invoice-dollar" style="color:#38bdf8"></i><div>Expense</div></div>
-                <div class="type-card" onclick="OS.selectType(this, 'debt')"><i class="fas fa-credit-card" style="color:#f59e0b"></i><div>Debt</div></div>
-                <div class="type-card" onclick="OS.selectType(this, 'savings')"><i class="fas fa-piggy-bank" style="color:#a855f7"></i><div>Savings</div></div>
-            </div>
-            <label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(0,0,0,0.3); padding:8px; border-radius:6px; margin-bottom:10px;">
-            <label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${iconGridHTML}</div>
-            <label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;">
-            <button class="btn-action" onclick="const type = document.getElementById('nb-type').value; const icon = document.getElementById('nb-icon-${id}').value; const newId = Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>
-        `);
-            },
+            // Common Windows
+            createBucketPrompt() { const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id); const icons = ['fa-folder', 'fa-home', 'fa-car', 'fa-utensils', 'fa-bolt', 'fa-mobile-alt', 'fa-heart', 'fa-gamepad', 'fa-plane', 'fa-shopping-cart', 'fa-tshirt', 'fa-graduation-cap', 'fa-piggy-bank', 'fa-chart-line', 'fa-gift', 'fa-baby', 'fa-paw', 'fa-credit-card']; const iconGridHTML = icons.map(ic => `<div class="icon-option ${ic === 'fa-folder' ? 'selected' : ''}" onclick="OS.selectIcon(this, '${ic}', '${id}')"><i class="fas ${ic}"></i></div>`).join(''); this.createWindow(id, 'New Project', 'fa-plus', '#fff', () => `<input type="hidden" id="nb-type" value="expense"><input type="hidden" id="nb-icon-${id}" value="fa-folder"><div class="type-selector"><div class="type-card selected" onclick="OS.selectType(this, 'expense')"><i class="fas fa-file-invoice-dollar" style="color:#38bdf8"></i><div>Expense</div></div><div class="type-card" onclick="OS.selectType(this, 'debt')"><i class="fas fa-credit-card" style="color:#f59e0b"></i><div>Debt</div></div><div class="type-card" onclick="OS.selectType(this, 'savings')"><i class="fas fa-piggy-bank" style="color:#a855f7"></i><div>Savings</div></div></div><label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(0,0,0,0.3); padding:8px; border-radius:6px; margin-bottom:10px;"><label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${iconGridHTML}</div><label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;"><button class="btn-action" onclick="const type = document.getElementById('nb-type').value; const icon = document.getElementById('nb-icon-${id}').value; const newId = Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>`); },
             selectType(el, type) { document.getElementById('nb-type').value = type; document.querySelectorAll('.type-card').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
             selectIcon(el, icon, winId) { const win = document.getElementById(`win-${winId}`); win.querySelectorAll('.icon-option').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); document.getElementById(`nb-icon-${winId}`).value = icon; },
-            openSettings() {
-                const id = 'settings'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
-                this.createWindow(id, 'Wallet', 'fa-wallet', '#cbd5e1', () => `
-            <h4 style="margin:0 0 10px 0; opacity:0.7;">Income Streams</h4>
-            ${Store.data.incomes.map((inc, i) => `<div style="display:flex; gap:10px; margin-bottom:8px;"><input type="number" value="${inc}" style="background:rgba(0,0,0,0.3); padding:8px; border-radius:6px;" onchange="Store.data.incomes[${i}]=this.value; Store.save();"><button style="background:var(--danger); border:none; width:30px; border-radius:6px; color:white; cursor:pointer;" onclick="Store.data.incomes.splice(${i},1); Store.save();">×</button></div>`).join('')}
-            <button class="btn-action" onclick="Store.data.incomes.push(0); Store.save();">+ Add Source</button>
-            <div style="margin-top:20px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.1); display:flex; gap:10px;">
-                <button class="btn-action" onclick="Store.exportData()">Export</button>
-                <button class="btn-action" onclick="document.getElementById('imp-file').click()">Import</button>
-                <input type="file" id="imp-file" style="display:none" onchange="Store.importData(this)">
-            </div>
-            <button class="btn-action" style="color:var(--danger); border-color:rgba(248, 113, 113, 0.3);" onclick="if(confirm('Reset?')){localStorage.clear(); location.reload();}">Reset</button>
-        `);
-            },
-            openAnalytics() {
-                const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
-                this.createWindow(id, 'Analytics', 'fa-chart-pie', '#fbbf24', () => `<div class="chart-container"><canvas id="chart-flow"></canvas></div><div class="chart-container"><canvas id="chart-buckets"></canvas></div>`);
-                setTimeout(() => this.renderCharts(), 50);
-            },
-            renderCharts() {
-                const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets'); if (!ctxFlow || !ctxBuckets) return;
-                new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } } });
-                const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(b.name); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); });
-                new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } } });
-            },
-            createWindow(id, title, icon, color, gen) {
-                this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex; w.style.left = (window.innerWidth / 2 - 290 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px';
-                w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event, '${id}')"><div style="display:flex; gap:8px; align-items:center; font-weight:600;"><i class="fas ${icon}" style="color:${color}"></i> ${title}</div><div style="display:flex; gap:6px;"><button style="background:#fbbf24; width:12px; height:12px; border-radius:50%; border:none;" onclick="OS.minimize('${id}')"></button><button style="background:#f87171; width:12px; height:12px; border-radius:50%; border:none;" onclick="OS.closeWindow('${id}')"></button></div></div><div class="win-body" id="body-${id}"></div>`;
-                w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); document.getElementById(`dock-${id}`).classList.add('open');
-            },
+            openSettings() { const id = 'settings'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id); this.createWindow(id, 'Wallet', 'fa-wallet', '#cbd5e1', () => `<h4 style="margin:0 0 10px 0; opacity:0.7;">Income Streams</h4>${Store.data.incomes.map((inc, i) => `<div style="display:flex; gap:10px; margin-bottom:8px;"><input type="number" value="${inc}" style="background:rgba(0,0,0,0.3); padding:8px; border-radius:6px;" onchange="Store.data.incomes[${i}]=this.value; Store.save();"><button style="background:var(--danger); border:none; width:30px; border-radius:6px; color:white; cursor:pointer;" onclick="Store.data.incomes.splice(${i},1); Store.save();">×</button></div>`).join('')}<button class="btn-action" onclick="Store.data.incomes.push(0); Store.save();">+ Add Source</button><div style="margin-top:20px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.1); display:flex; gap:10px;"><button class="btn-action" onclick="Store.exportData()">Export</button><button class="btn-action" onclick="document.getElementById('imp-file').click()">Import</button><input type="file" id="imp-file" style="display:none" onchange="Store.importData(this)"></div><button class="btn-action" style="color:var(--danger); border-color:rgba(248, 113, 113, 0.3);" onclick="if(confirm('Reset?')){localStorage.clear(); location.reload();}">Reset</button>`); },
+            openAnalytics() { const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id); this.createWindow(id, 'Analytics', 'fa-chart-pie', '#fbbf24', () => `<div class="chart-container"><canvas id="chart-flow"></canvas></div><div class="chart-container"><canvas id="chart-buckets"></canvas></div>`); setTimeout(() => this.renderCharts(), 50); },
+            renderCharts() { const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets'); if (!ctxFlow || !ctxBuckets) return; new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } } }); const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(b.name); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); }); new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } } }); },
+            createWindow(id, title, icon, color, gen) { this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex; w.style.left = (window.innerWidth / 2 - 280 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event, '${id}')"><div style="display:flex; gap:8px; align-items:center; font-weight:600;"><i class="fas ${icon}" style="color:${color}"></i> ${title}</div><div style="display:flex; gap:6px;"><button style="background:#fbbf24; width:12px; height:12px; border-radius:50%; border:none;" onclick="OS.minimize('${id}')"></button><button style="background:#f87171; width:12px; height:12px; border-radius:50%; border:none;" onclick="OS.closeWindow('${id}')"></button></div></div><div class="win-body" id="body-${id}"></div>`; w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); document.getElementById(`dock-${id}`).classList.add('open'); },
             renderContent(id) { if (this.windows[id]) { document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); if (id === 'analytics') setTimeout(() => this.renderCharts(), 50); } },
             refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
             closeWindow(id) { const w = document.getElementById(`win-${id}`); if (w) w.remove(); delete this.windows[id]; document.getElementById(`dock-${id}`).classList.remove('open'); },
