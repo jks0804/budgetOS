@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS v11: Visual Analytics</title>
+    <title>BudgetOS v12: Data Portability</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -322,7 +322,6 @@
             opacity: 1;
         }
 
-        /* Analytics Canvas Container */
         .chart-container {
             position: relative;
             height: 220px;
@@ -347,7 +346,7 @@
 
     <div id="top-bar">
         <div style="font-weight:700; letter-spacing:1px;">FLOW<span style="color:var(--accent)">OS</span> <span
-                style="font-weight:400; opacity:0.5; font-size:0.8em;">v11</span></div>
+                style="font-weight:400; opacity:0.5; font-size:0.8em;">v12</span></div>
         <div style="display:flex; gap:25px;">
             <div class="metric">Income: <b id="disp-income">$0.00</b></div>
             <div class="metric">Bills: <b id="disp-locked" style="color:var(--danger)">$0.00</b></div>
@@ -379,7 +378,7 @@
 
         const Store = {
             data: { incomes: [], buckets: [] },
-            dbKey: 'budget_os_v11_data',
+            dbKey: 'budget_os_v12_data',
 
             init() {
                 try {
@@ -443,7 +442,7 @@
                     });
                 });
                 this.availableFlow = this.totalIncome - lockedTotal;
-                this.lockedTotal = lockedTotal; // Expose for charts
+                this.lockedTotal = lockedTotal;
 
                 const activeBuckets = this.data.buckets.filter(b => b.weight > 0 && b.expenses.some(e => !e.locked));
                 const totalBucketWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
@@ -571,7 +570,6 @@
                 } else { this.openBucketWindow(id); }
             },
 
-            // --- Analytics Window ---
             openAnalytics() {
                 const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
 
@@ -580,17 +578,12 @@
             <div class="chart-container">
                 <canvas id="chart-flow"></canvas>
             </div>
-            
             <div class="chart-title" style="margin-top:15px;">Bucket Allocation</div>
             <div class="chart-container">
                 <canvas id="chart-buckets"></canvas>
             </div>
         `);
-
-                // Wait for DOM to paint canvas
-                setTimeout(() => {
-                    this.renderCharts();
-                }, 50);
+                setTimeout(() => this.renderCharts(), 50);
             },
 
             renderCharts() {
@@ -598,7 +591,6 @@
                 const ctxBuckets = document.getElementById('chart-buckets');
                 if (!ctxFlow || !ctxBuckets) return;
 
-                // 1. Flow Chart (Locked vs Available)
                 new Chart(ctxFlow, {
                     type: 'doughnut',
                     data: {
@@ -609,46 +601,19 @@
                             borderWidth: 0
                         }]
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: { legend: { position: 'right' } }
-                    }
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
                 });
 
-                // 2. Bucket Bar Chart
-                const labels = [];
-                const data = [];
-                const colors = [];
-
+                const labels = [], data = [], colors = [];
                 Store.data.buckets.forEach(b => {
-                    labels.push(b.name);
-                    colors.push(b.color);
-                    // Sum all expenses
-                    const total = b.expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-                    data.push(total);
+                    labels.push(b.name); colors.push(b.color);
+                    data.push(b.expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0));
                 });
 
                 new Chart(ctxBuckets, {
                     type: 'bar',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: 'Allocation ($)',
-                            data: data,
-                            backgroundColor: colors,
-                            borderRadius: 4
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
-                            x: { grid: { display: false } }
-                        },
-                        plugins: { legend: { display: false } }
-                    }
+                    data: { labels, datasets: [{ label: 'Allocation', data, backgroundColor: colors, borderRadius: 4 }] },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } }
                 });
             },
 
@@ -668,16 +633,13 @@
                     <input type="range" min="0" max="10" step="1" value="${bucket.weight}" 
                         onchange="Store.data.buckets.find(x=>x.id=='${id}').weight = this.value; Store.save();">
                 </div>
-
                 <div style="display:flex; justify-content:space-between; align-items:end; margin-bottom:10px; padding:0 5px;">
-                    <div style="font-size:0.9rem; opacity:0.7;">Total Allocation</div>
+                    <div style="font-size:0.9rem; opacity:0.7;">Allocation</div>
                     <div style="font-size:1.5rem; font-weight:bold; color:${bucket.color}">${this.fmt(total)}</div>
                 </div>
-
                 <div style="max-height:250px; overflow-y:auto;">
                     ${bucket.expenses.map(e => this.renderRow(id, e)).join('')}
                 </div>
-
                 <button class="btn-action" onclick="Store.addItem('${id}')">+ Add Item</button>
                 ${bucket.id !== 'b_savings' ? `<button class="btn-action" style="border-color:#fca5a5; color:#fca5a5;" onclick="Store.deleteBucket('${id}')">Delete Bucket</button>` : ''}
             `;
@@ -687,52 +649,22 @@
             renderRow(bucketId, e) {
                 const inputHtml = e.locked
                     ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bucketId}', ${e.id}, 'amount', this.value)">`
-                    : `<div class="weight-input-wrapper" title="Distribution Weight (0-10)">
-                 <span class="weight-label">WT</span>
-                 <input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bucketId}', ${e.id}, 'weight', this.value)">
-               </div>`;
-
-                const amountDisplay = e.locked
-                    ? ``
-                    : `<input class="amount-display" value="${(e.amount || 0).toFixed(2)}" readonly>`;
-
-                return `
-            <div class="row-item ${e.locked ? 'locked' : 'flow'}">
-                <button class="btn-action" style="width:auto; padding:4px; margin:0; border:none; background:transparent; color:inherit;" 
-                    onclick="Store.toggleLock('${bucketId}', ${e.id})" title="${e.locked ? 'Locked Bill' : 'Flow Stream'}">
-                    <i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}"></i>
-                </button>
-                <input type="text" value="${e.name}" placeholder="Label" onchange="Store.updateItem('${bucketId}', ${e.id}, 'name', this.value)">
-                ${inputHtml}
-                ${amountDisplay}
-                <button class="btn-action" style="width:auto; padding:4px; margin:0; border:none; background:transparent; color:rgba(255,255,255,0.3);" 
-                    onclick="Store.deleteItem('${bucketId}', ${e.id})">×</button>
-            </div>
-        `;
+                    : `<div class="weight-input-wrapper" title="Distribution Weight (0-10)"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bucketId}', ${e.id}, 'weight', this.value)"></div>`;
+                const amountDisplay = e.locked ? `` : `<input class="amount-display" value="${(e.amount || 0).toFixed(2)}" readonly>`;
+                return `<div class="row-item ${e.locked ? 'locked' : 'flow'}"><button class="btn-action" style="width:auto; padding:4px; margin:0; border:none; background:transparent; color:inherit;" onclick="Store.toggleLock('${bucketId}', ${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}"></i></button><input type="text" value="${e.name}" placeholder="Label" onchange="Store.updateItem('${bucketId}', ${e.id}, 'name', this.value)">${inputHtml}${amountDisplay}<button class="btn-action" style="width:auto; padding:4px; margin:0; border:none; background:transparent; color:rgba(255,255,255,0.3);" onclick="Store.deleteItem('${bucketId}', ${e.id})">×</button></div>`;
             },
 
             createBucketPrompt() {
                 const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
                 const icons = ['fa-folder', 'fa-home', 'fa-car', 'fa-utensils', 'fa-bolt', 'fa-mobile-alt', 'fa-heart', 'fa-gamepad', 'fa-plane', 'fa-shopping-cart', 'fa-tshirt', 'fa-graduation-cap', 'fa-piggy-bank', 'fa-chart-line', 'fa-gift', 'fa-baby', 'fa-paw', 'fa-book'];
-
-                const iconGridHTML = icons.map(ic =>
-                    `<div class="icon-option ${ic === 'fa-folder' ? 'selected' : ''}" onclick="OS.selectIcon(this, '${ic}', '${id}')"><i class="fas ${ic}"></i></div>`
-                ).join('');
+                const iconGridHTML = icons.map(ic => `<div class="icon-option ${ic === 'fa-folder' ? 'selected' : ''}" onclick="OS.selectIcon(this, '${ic}', '${id}')"><i class="fas ${ic}"></i></div>`).join('');
 
                 this.createWindow(id, 'Create Bucket', 'fa-plus', '#fff', () => `
             <input type="hidden" id="nb-icon-${id}" value="fa-folder">
-            <label style="font-size:0.8rem; opacity:0.7;">Bucket Name</label>
-            <input id="nb-name" placeholder="Name..." style="background:rgba(0,0,0,0.3); padding:8px; border-radius:6px; margin-bottom:10px;">
-            <label style="font-size:0.8rem; opacity:0.7;">Select Icon</label>
-            <div class="icon-grid">${iconGridHTML}</div>
-            <label style="font-size:0.8rem; opacity:0.7;">Color Tag</label>
-            <input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;">
-            <button class="btn-action" onclick="
-                const icon = document.getElementById('nb-icon-${id}').value;
-                const newId = Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5); 
-                OS.closeWindow('${id}');
-                OS.toggleWindow(newId);
-            ">Create Bucket</button>
+            <label style="font-size:0.8rem; opacity:0.7;">Bucket Name</label><input id="nb-name" placeholder="Name..." style="background:rgba(0,0,0,0.3); padding:8px; border-radius:6px; margin-bottom:10px;">
+            <label style="font-size:0.8rem; opacity:0.7;">Select Icon</label><div class="icon-grid">${iconGridHTML}</div>
+            <label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;">
+            <button class="btn-action" onclick="const icon = document.getElementById('nb-icon-${id}').value; const newId = Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create Bucket</button>
         `);
             },
 
@@ -754,11 +686,48 @@
                 </div>
             `).join('')}
             <button class="btn-action" onclick="Store.data.incomes.push(0); Store.save();">+ Add Source</button>
+            
             <div style="margin-top:20px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.1);">
-                <button class="btn-action" style="color:var(--danger); border-color:rgba(248, 113, 113, 0.3);" 
-                    onclick="if(confirm('Wipe all data and reset?')){localStorage.clear(); location.reload();}">Factory Reset</button>
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <button class="btn-action" onclick="OS.exportData()">Export JSON</button>
+                    <button class="btn-action" onclick="document.getElementById('imp-file').click()">Import JSON</button>
+                    <input type="file" id="imp-file" style="display:none" onchange="OS.importData(this)">
+                </div>
+                <button class="btn-action" style="color:var(--danger); border-color:rgba(248, 113, 113, 0.3);" onclick="if(confirm('Wipe all data?')){localStorage.clear(); location.reload();}">Factory Reset</button>
             </div>
         `);
+            },
+
+            // Export Logic
+            exportData() {
+                const str = JSON.stringify(Store.data, null, 2);
+                const blob = new Blob([str], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `budget_os_backup_${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            },
+
+            // Import Logic
+            importData(input) {
+                const file = input.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const json = JSON.parse(e.target.result);
+                        if (!json.buckets || !json.incomes) throw new Error("Invalid Data");
+                        Store.data = json;
+                        Store.sanitize();
+                        Store.save();
+                        alert("Import Successful");
+                        location.reload();
+                    } catch (err) { alert("Error: " + err.message); }
+                };
+                reader.readAsText(file);
+                input.value = '';
             },
 
             createWindow(id, title, icon, color, gen) {
@@ -786,18 +755,13 @@
             renderContent(id) {
                 if (this.windows[id]) {
                     document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen();
-                    // If re-rendering analytics, we need to re-trigger chart render
-                    if (id === 'analytics') {
-                        setTimeout(() => this.renderCharts(), 50);
-                    }
+                    if (id === 'analytics') setTimeout(() => this.renderCharts(), 50);
                 }
             },
             refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
-
             closeWindow(id) { const w = document.getElementById(`win-${id}`); if (w) w.remove(); delete this.windows[id]; document.getElementById(`dock-${id}`).classList.remove('open'); },
             minimize(id) { document.getElementById(`win-${id}`).style.display = 'none'; document.getElementById(`dock-${id}`).classList.remove('open'); },
             bringToFront(id) { const w = document.getElementById(`win-${id}`); if (w) { w.style.display = 'flex'; w.style.zIndex = ++this.zIndex; document.querySelectorAll('.window').forEach(x => x.classList.remove('active')); w.classList.add('active'); document.getElementById(`dock-${id}`).classList.add('open'); } },
-
             drag: { active: false, el: null, offX: 0, offY: 0 },
             startDrag(e, id) { const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX - el.offsetLeft, offY: e.clientY - el.offsetTop }; this.bringToFront(id); },
             onDrag(e) { if (this.drag.active) { e.preventDefault(); this.drag.el.style.left = (e.clientX - this.drag.offX) + 'px'; this.drag.el.style.top = (e.clientY - this.drag.offY) + 'px'; } },
