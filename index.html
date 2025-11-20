@@ -4,12 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS v40: Impact Visualizer</title>
+    <title>BudgetOS v41: Production Gold</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         :root {
+            /* --- THEME --- */
             --bg-dark: #0f172a;
             --win-bg: rgba(30, 41, 59, 0.98);
             --win-border: rgba(255, 255, 255, 0.1);
@@ -22,12 +23,14 @@
             --text-main: #f1f5f9;
             --text-muted: #94a3b8;
             --dock-bg: rgba(15, 23, 42, 0.95);
+            --font: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         }
 
         * {
             box-sizing: border-box;
             user-select: none;
-            font-family: 'Segoe UI', Roboto, sans-serif;
+            font-family: var(--font);
+            outline: none;
         }
 
         body {
@@ -38,6 +41,7 @@
             background: var(--bg-dark);
         }
 
+        /* --- LAYOUT --- */
         #space-canvas {
             position: fixed;
             top: 0;
@@ -56,15 +60,15 @@
             z-index: 1;
         }
 
-        /* --- Top Bar --- */
+        /* --- TOP BAR --- */
         #top-bar {
             position: absolute;
             top: 0;
             left: 0;
             right: 0;
             height: 50px;
-            background: rgba(15, 23, 42, 0.85);
-            backdrop-filter: blur(16px);
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--win-border);
             display: grid;
             grid-template-columns: 200px 1fr 100px;
@@ -75,8 +79,7 @@
 
         .logo {
             font-weight: 700;
-            letter-spacing: 1px;
-            font-size: 14px;
+            font-size: 1.1rem;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -101,20 +104,14 @@
             font-size: 0.65rem;
             color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 1px;
-            font-weight: 600;
-            line-height: 1;
-            margin-bottom: 4px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
         }
 
         .metric b {
             font-size: 1.1rem;
-            color: white;
             font-weight: 700;
-            line-height: 1;
-        }
-
-        .metric.inc b {
             color: white;
         }
 
@@ -133,7 +130,7 @@
         .inflow-text {
             font-size: 0.75rem;
             font-weight: 400;
-            opacity: 0.8;
+            opacity: 0.7;
             color: #e9d5ff;
             margin-left: 6px;
         }
@@ -145,22 +142,22 @@
             text-align: right;
         }
 
-        /* --- Windows --- */
+        /* --- WINDOWS --- */
         .window {
             position: absolute;
-            width: 720px;
+            width: 680px;
             min-height: 250px;
             background: var(--win-bg);
-            backdrop-filter: blur(24px);
+            backdrop-filter: blur(20px);
             border: 1px solid var(--win-border);
             border-radius: 12px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
             display: flex;
             flex-direction: column;
-            animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: winOpen 0.2s cubic-bezier(0.1, 0.9, 0.2, 1);
         }
 
-        @keyframes popIn {
+        @keyframes winOpen {
             from {
                 transform: scale(0.95);
                 opacity: 0;
@@ -173,9 +170,9 @@
         }
 
         .window.active {
-            border-color: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.2);
             z-index: 100;
-            box-shadow: 0 30px 60px -10px rgba(0, 0, 0, 0.9);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
         }
 
         .win-header {
@@ -196,20 +193,16 @@
 
         .win-title {
             display: flex;
-            align-items: center;
             gap: 8px;
+            align-items: center;
             font-weight: 600;
             font-size: 0.95rem;
         }
 
-        .win-controls {
-            display: flex;
-            gap: 8px;
-        }
-
+        /* Only Minimize Button */
         .win-btn {
-            width: 24px;
-            height: 24px;
+            width: 26px;
+            height: 26px;
             border-radius: 4px;
             border: 1px solid transparent;
             background: rgba(255, 255, 255, 0.05);
@@ -219,6 +212,7 @@
             align-items: center;
             justify-content: center;
             font-size: 12px;
+            transition: 0.2s;
         }
 
         .win-btn:hover {
@@ -228,59 +222,55 @@
 
         .win-body {
             flex: 1;
-            padding: 15px;
+            padding: 16px;
             overflow-y: auto;
         }
 
-        /* --- ICONS --- */
-        svg.icon {
-            width: 1em;
-            height: 1em;
-            fill: currentColor;
-            display: block;
-        }
-
-        /* --- GRID SYSTEM --- */
+        /* --- GRID SYSTEM (Hardened) --- */
+        /* Sort | Lock | Freq | Name | Ctrl | Amt | Del */
         .cols-expense {
             grid-template-columns: 20px 28px 32px 1fr 60px 80px 36px;
         }
 
+        /* Sort | Lock | Name | Bal | APR | Ctrl | Actions */
         .cols-debt {
             grid-template-columns: 20px 28px 1fr 85px 50px 100px 70px;
         }
 
+        /* Sort | Lock | Name | Saved | Goal | Ctrl | Del */
         .cols-savings {
             grid-template-columns: 20px 28px 1fr 80px 80px 90px 36px;
         }
 
         .grid-header {
+            display: grid;
+            gap: 8px;
+            padding: 0 8px;
+            margin-bottom: 6px;
             font-size: 0.7rem;
             font-weight: 700;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            margin-bottom: 6px;
-            padding: 0 8px;
-            display: grid;
-            gap: 8px;
         }
 
         .row-item {
+            display: grid;
+            gap: 8px;
+            align-items: center;
+            padding: 8px;
             background: rgba(255, 255, 255, 0.03);
             border-radius: 6px;
             margin-bottom: 6px;
             border-left: 3px solid transparent;
             transition: background 0.2s;
-            display: grid;
-            gap: 8px;
-            align-items: center;
-            padding: 8px;
         }
 
         .row-item:hover {
             background: rgba(255, 255, 255, 0.06);
         }
 
+        /* Row Colors */
         .row-item.locked {
             border-left-color: var(--danger);
             background: rgba(248, 113, 113, 0.05);
@@ -311,7 +301,7 @@
             background: rgba(220, 38, 38, 0.15);
         }
 
-        /* Inputs */
+        /* --- UI ELEMENTS --- */
         input {
             background: transparent;
             border: none;
@@ -346,6 +336,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 0;
         }
 
         .btn-icon:hover {
@@ -357,53 +348,35 @@
         .action-group {
             display: flex;
             gap: 4px;
-            justify-content: center;
+            justify-content: flex-end;
         }
 
-        .freq-btn {
-            font-size: 0.6rem;
-            padding: 2px 4px;
-            border-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            background: transparent;
-            color: #cbd5e1;
-            cursor: pointer;
-        }
-
-        .freq-btn.yr {
-            border-color: var(--warning);
-            color: var(--warning);
-        }
-
-        .sort-col {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            opacity: 0.3;
-            transition: 0.2s;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .sort-col:hover {
-            opacity: 1;
-        }
-
-        .sort-arrow {
-            background: none;
-            border: none;
+        .btn-action {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--win-border);
             color: white;
-            font-size: 10px;
+            border-radius: 6px;
             cursor: pointer;
-            line-height: 8px;
-            padding: 0;
+            font-size: 0.9rem;
+            transition: 0.2s;
         }
 
-        .sort-arrow:hover {
-            color: var(--accent);
+        .btn-action:hover {
+            background: rgba(255, 255, 255, 0.1);
         }
 
-        /* Components */
+        .btn-danger {
+            border-color: rgba(248, 113, 113, 0.3);
+            color: #fca5a5;
+        }
+
+        .btn-danger:hover {
+            background: rgba(248, 113, 113, 0.1);
+        }
+
+        /* Dashboard */
         .win-dashboard {
             display: flex;
             justify-content: space-between;
@@ -411,7 +384,7 @@
             padding: 12px;
             background: rgba(0, 0, 0, 0.2);
             border-radius: 8px;
-            margin-bottom: 12px;
+            margin-bottom: 15px;
             border: 1px solid var(--win-border);
         }
 
@@ -425,11 +398,11 @@
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            margin-bottom: 2px;
+            margin-bottom: 4px;
         }
 
         .dash-value {
-            font-size: 1.3rem;
+            font-size: 1.4rem;
             font-weight: 700;
             color: white;
         }
@@ -440,9 +413,10 @@
             background: var(--win-border);
         }
 
+        /* Priority Slider */
         .priority-control {
             background: rgba(0, 0, 0, 0.3);
-            padding: 10px;
+            padding: 12px;
             border-radius: 8px;
             margin-bottom: 15px;
             border: 1px solid var(--win-border);
@@ -480,23 +454,7 @@
             color: var(--accent);
         }
 
-        .btn-action {
-            width: 100%;
-            padding: 10px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--win-border);
-            color: white;
-            border-radius: 6px;
-            cursor: pointer;
-            margin-top: 10px;
-            font-size: 0.9rem;
-            transition: 0.2s;
-        }
-
-        .btn-action:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-
+        /* Meta Info */
         .row-meta {
             grid-column: 1 / -1;
             font-size: 0.75rem;
@@ -520,9 +478,53 @@
         .meta-danger {
             color: #fca5a5;
             font-weight: bold;
+            animation: pulseText 2s infinite;
         }
 
-        /* Dock */
+        @keyframes pulseText {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        /* Sort Handles */
+        .sort-col {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            opacity: 0.3;
+            transition: 0.2s;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .sort-col:hover {
+            opacity: 1;
+        }
+
+        .sort-arrow {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 9px;
+            cursor: pointer;
+            line-height: 6px;
+            padding: 0;
+        }
+
+        .sort-arrow:hover {
+            color: var(--accent);
+        }
+
+        /* --- DOCK --- */
         #dock {
             position: absolute;
             bottom: 20px;
@@ -536,7 +538,7 @@
             display: flex;
             gap: 15px;
             z-index: 2000;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
         }
 
         .dock-icon {
@@ -548,15 +550,15 @@
             align-items: center;
             justify-content: center;
             font-size: 24px;
+            color: #cbd5e1;
             cursor: pointer;
             transition: transform 0.2s;
             position: relative;
             border: 1px solid transparent;
-            color: #cbd5e1;
         }
 
         .dock-icon:hover {
-            transform: translateY(-6px) scale(1.05);
+            transform: translateY(-8px) scale(1.1);
             background: rgba(255, 255, 255, 0.15);
             color: white;
         }
@@ -581,19 +583,19 @@
             opacity: 1;
         }
 
-        /* Sim & Charts */
+        /* --- SIMULATOR --- */
         .sim-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            gap: 12px;
             margin-bottom: 15px;
         }
 
         .sim-card {
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--win-border);
-            border-radius: 6px;
-            padding: 10px;
+            border-radius: 8px;
+            padding: 12px;
             text-align: center;
         }
 
@@ -602,31 +604,26 @@
             font-size: 0.7rem;
             color: var(--text-muted);
             text-transform: uppercase;
+            letter-spacing: 1px;
         }
 
         .sim-val {
-            font-size: 1.2rem;
-            font-weight: bold;
+            font-size: 1.4rem;
+            font-weight: 700;
         }
 
         .sim-sub {
             font-size: 0.8rem;
             opacity: 0.7;
+            margin-top: 4px;
         }
 
-        .chart-container {
-            position: relative;
-            height: 200px;
-            width: 100%;
-            margin-bottom: 20px;
-        }
-
-        .sim-graph-box {
+        .chart-box {
             background: rgba(0, 0, 0, 0.2);
             border: 1px solid var(--win-border);
             border-radius: 8px;
             padding: 10px;
-            height: 220px;
+            height: 200px;
             margin-bottom: 15px;
         }
 
@@ -636,10 +633,18 @@
             color: white;
             padding: 8px;
             border-radius: 4px;
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             width: 100%;
             cursor: pointer;
             font-family: monospace;
+        }
+
+        /* Wizard & SVGs */
+        svg.icon {
+            width: 1em;
+            height: 1em;
+            fill: currentColor;
+            display: block;
         }
 
         .type-selector {
@@ -684,7 +689,7 @@
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            font-size: 1.1rem;
+            font-size: 1.2rem;
             color: #cbd5e1;
             transition: 0.2s;
             border: 1px solid transparent;
@@ -704,13 +709,14 @@
 
 <body>
     <canvas id="space-canvas"></canvas>
+
     <div id="top-bar">
         <div class="logo">
             <svg class="icon" style="width:24px;height:24px;color:var(--accent)" viewBox="0 0 24 24">
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BucketOS v37
+            BucketOS v41
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -720,7 +726,9 @@
         </div>
         <div id="clock">00:00</div>
     </div>
+
     <div id="desktop"></div>
+
     <div id="dock">
         <div class="dock-icon" onclick="OS.toggleWindow('analytics')" id="dock-analytics" title="Analytics">
             <svg class="icon" viewBox="0 0 24 24">
@@ -766,10 +774,7 @@
             grad: '<path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/>',
             chart: '<path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>',
             baby: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 2c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm4 14H8v-2c0-1.33 2.67-2 4-2s4 .67 4 2v2z"/>',
-            paw: '<path d="M14.5 13.5c1.24 0 2.25-1.01 2.25-2.25S15.74 9 14.5 9 12.25 10.01 12.25 11.25s1.01 2.25 2.25 2.25zm3.75-4C19.49 9.5 20.5 8.49 20.5 7.25S19.49 5 18.25 5 16 6.01 16 7.25 17.01 9.5 18.25 9.5zM5.75 9.5C6.99 9.5 8 8.49 8 7.25S6.99 5 5.75 5 3.5 6.01 3.5 7.25 4.51 9.5 5.75 9.5zm3.75 4C10.74 13.5 11.75 12.49 11.75 11.25S10.74 9 9.5 9 7.25 10.01 7.25 11.25s1.01 2.25 2.25 2.25zM12 14c-2.33 0-4.31 1.46-5.11 3.5h10.22c-.8-2.04-2.78-3.5-5.11-3.5z"/>',
             trash: '<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
-            move_up: '<path d="M7 14l5-5 5 5z"/>',
-            move_down: '<path d="M7 10l5 5 5-5z"/>',
             lock: '<path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>',
             unlock: '<path d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z"/>',
             rocket: '<path d="M12 2.5s-6 3.5-6 9.5c0 1.5.5 2.5 1.5 3.5 0 1.5-1 3-3 3 2.5 0 4.5-1.5 5-2.5.5 1 2.5 2.5 5 2.5-2 0-3-1.5-3-3 1-1 1.5-2 1.5-3.5 0-6-6-9.5-6-9.5z"/>',
@@ -781,7 +786,7 @@
         };
         function icon(n) { return `<svg class="icon" viewBox="0 0 24 24">${ICONS[n] || ICONS['folder']}</svg>`; }
 
-        /* --- CONFIG --- */
+        /* --- CHART CONFIG --- */
         Chart.defaults.color = '#94a3b8';
         Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
 
@@ -829,6 +834,7 @@
                 this.availableFlow = Math.max(0, this.totalIncome - lockedTotal);
                 this.lockedTotal = lockedTotal;
 
+                // Flow Distribution
                 const activeBuckets = this.data.buckets.filter(b => b.weight > 0 && b.expenses.some(e => !e.locked));
                 const totalWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
                 let distributed = 0;
@@ -841,16 +847,21 @@
                     });
                 }
 
+                // Spillover
                 const rem = this.availableFlow - distributed;
                 if (rem > 0.01) {
                     const sav = this.data.buckets.find(b => b.type === 'savings');
                     if (sav && sav.expenses.length) {
                         const sItem = sav.expenses.find(e => !e.locked) || sav.expenses[0];
                         sItem.amount = (parseFloat(sItem.amount) || 0) + rem; sItem.isSpillover = true;
+                        this.totalMonthlyInflow += rem;
                     }
                 } else { this.data.buckets.forEach(b => b.expenses.forEach(e => e.isSpillover = false)); }
 
+                // Calc Inflow
                 this.data.buckets.filter(b => b.type === 'savings').forEach(b => { this.totalMonthlyInflow += b.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0); });
+
+                // Projections
                 this.data.buckets.forEach(b => { b.expenses.forEach(e => { if (b.type === 'debt') this.calcDebt(e); if (b.type === 'savings') this.calcSave(e); }); });
                 this.updateTop();
             },
@@ -865,7 +876,8 @@
                 }
             },
             calcDebt(e) {
-                const bal = parseFloat(e.balance) || 0, rate = (parseFloat(e.apr) || 0) / 100 / 12, pmt = parseFloat(e.amount) || 0; e.monthsToGoal = 0;
+                const bal = parseFloat(e.balance) || 0, rate = (parseFloat(e.apr) || 0) / 100 / 12, pmt = parseFloat(e.amount) || 0;
+                e.monthsToGoal = 0;
                 if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; } if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
                 if (pmt <= bal * rate) { e.meta = `Short by $${((bal * rate) - pmt).toFixed(2)}/mo`; e.status = "danger"; }
                 else {
@@ -912,13 +924,13 @@
             },
             addBucket(n, c, i, w, t) { const id = 'b_' + Date.now(); let ex = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; if (t === 'debt') ex = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; if (t === 'savings') ex = [{ id: Date.now(), name: 'Goal', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; this.data.buckets.push({ id, name: n, color: c, icon: i, weight: parseInt(w), type: t, expenses: ex }); this.save(); OS.renderDock(); return id; },
             deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); } },
-            addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const n = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { n.balance = 0; n.apr = 0; n.strategy = 'fixed'; } if (b.type === 'savings') { n.saved = 0; n.goal = 0; n.locked = false; } else { n.freq = 'mo'; } b.expenses.push(n); this.save(); },
+            addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const n = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { n.balance = 0; n.apr = 0; } if (b.type === 'savings') { n.saved = 0; n.goal = 0; n.locked = false; } else { n.freq = 'mo'; } b.expenses.push(n); this.save(); },
             updateItem(bid, iid, f, v) {
                 const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (!e) return;
                 if (e.locked && (f === 'amount' || f === 'freq')) {
                     let a = f === 'amount' ? parseFloat(v) : e.amount, fr = f === 'freq' ? v : e.freq, mc = fr === 'yr' ? a / 12 : a, cl = 0;
                     this.data.buckets.forEach(bk => bk.expenses.forEach(ex => { if (ex.locked && ex.id !== iid) cl += this.getMonthly(ex); }));
-                    if (cl + mc > this.totalIncome) { if (!confirm("Over Budget! Proceed?")) { OS.refreshAll(); return; } }
+                    if (cl + mc > this.totalIncome) { if (!confirm("Warning: Over Budget! Proceed?")) { OS.refreshAll(); return; } }
                 }
                 if (f === 'amount') { e.amount = parseFloat(v); e.locked = true; } else e[f] = v;
                 if (b.type === 'debt' && (f === 'balance' || f === 'apr')) { const bal = parseFloat(e.balance) || 0, r = parseFloat(e.apr) || 0; if (parseFloat(e.amount) === 0 && bal > 0) { e.amount = Math.max(25, Math.ceil(bal * (r / 100 / 12) + bal * 0.01)); e.locked = true; } }
@@ -1011,7 +1023,7 @@
             openBatchSim(bid) {
                 const b = Store.data.buckets.find(x => x.id === bid), id = `batch-sim-${bid}`; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
                 setTimeout(() => OS.runBatchSimUpdate(bid, 0), 50);
-                this.createWindow(id, 'Strategy Simulator', 'chess', '#f59e0b', () => `<div style="padding:10px;"><div class="sim-grid"><div class="sim-card"><h4>Current Path</h4><div class="sim-val" id="bs-curr-time">-</div><div class="sim-sub" id="bs-curr-int">-</div></div><div class="sim-card highlight"><h4>Simulated Path</h4><div class="sim-val" id="bs-time">-</div><div class="sim-sub" style="color:var(--success)" id="bs-save">-</div></div></div><div class="sim-graph-box"><canvas id="sim-chart"></canvas></div><div style="background:rgba(0,0,0,0.3); padding:15px; border-radius:8px;"><select class="sim-select" id="sim-strat-sel" onchange="OS.runBatchSimUpdate('${bid}',document.getElementById('sim-range').value)"></select><div style="display:flex; justify-content:space-between; margin:10px 0;"><span>Extra Monthly Payment</span><b style="color:var(--accent)" id="bs-val">$0</b></div><input id="sim-range" type="range" min="0" max="2000" step="50" value="0" oninput="OS.runBatchSimUpdate('${bid}',this.value)"></div><button class="btn-action" style="background:var(--success); color:#000; font-weight:bold; margin-top:10px;" onclick="OS.applyBatchSim('${bid}')">Commit to Plan</button></div>`);
+                this.createWindow(id, 'Strategy Simulator', 'chess', '#f59e0b', () => `<div style="padding:10px;"><div class="sim-grid"><div class="sim-card"><h4>Current Path</h4><div class="sim-val" id="bs-curr-time">-</div><div class="sim-sub" id="bs-curr-int">-</div></div><div class="sim-card highlight"><h4>Simulated Path</h4><div class="sim-val" id="bs-time">-</div><div class="sim-sub" style="color:var(--success)" id="bs-save">-</div></div></div><div class="chart-box"><canvas id="sim-chart"></canvas></div><div style="background:rgba(0,0,0,0.3); padding:15px; border-radius:8px;"><select class="sim-select" id="sim-strat-sel" onchange="OS.runBatchSimUpdate('${bid}',document.getElementById('sim-range').value)"></select><div style="display:flex; justify-content:space-between; margin:10px 0;"><span>Extra Monthly Payment</span><b style="color:var(--accent)" id="bs-val">$0</b></div><input id="sim-range" type="range" min="0" max="2000" step="50" value="0" oninput="OS.runBatchSimUpdate('${bid}',this.value)"></div><button class="btn-action" style="background:var(--success); color:#000; font-weight:bold; margin-top:10px;" onclick="OS.applyBatchSim('${bid}')">Commit to Plan</button></div>`);
             },
             runBatchSimUpdate(bid, val) {
                 const b = Store.data.buckets.find(x => x.id === bid), extra = parseFloat(val), all = Store.compareStrategies(b.expenses, extra), sel = document.getElementById('sim-strat-sel'), curSel = sel.value || 'avalanche';
@@ -1043,17 +1055,14 @@
                 const b = Store.data.buckets.find(x => x.id === bid), e = b.expenses.find(x => x.id === iid), id = `sim-${iid}`; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
                 this.createWindow(id, `Simulate: ${e.name}`, 'rocket', '#f59e0b', () => {
                     const base = Store.simulateBatch([e], 0, 'avalanche');
-                    return `<div style="padding:10px;"><div class="sim-grid"><div class="sim-card"><h4>Current</h4><div class="sim-val">${base.months} mo</div></div><div class="sim-card highlight"><h4>Accelerated</h4><div class="sim-val" id="is-time">${base.months} mo</div><div class="sim-sub" style="color:var(--success)" id="is-save">Save $0.00</div></div></div><div class="sim-graph-box"><canvas id="item-sim-chart"></canvas></div><div style="background:rgba(0,0,0,0.3); padding:15px; border-radius:8px;"><div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span>Add to Payment</span><b style="color:var(--accent)" id="is-val">$0</b></div><input type="range" min="0" max="1000" step="10" value="0" oninput="OS.runItemSimUpdate('${bid}',${iid},this.value)"></div><button class="btn-action" style="background:var(--success); color:#000; font-weight:bold; margin-top:10px;" onclick="OS.applyItemSim('${bid}',${iid})">Commit to Plan</button></div>`;
+                    return `<div style="padding:10px;"><div class="sim-grid"><div class="sim-card"><h4>Current</h4><div class="sim-val">${base.months} mo</div></div><div class="sim-card highlight"><h4>Accelerated</h4><div class="sim-val" id="is-time">${base.months} mo</div><div class="sim-sub" style="color:var(--success)" id="is-save">Save $0.00</div></div></div><div style="background:rgba(0,0,0,0.3); padding:15px; border-radius:8px;"><div style="display:flex; justify-content:space-between; margin-bottom:10px;"><span>Add to Payment</span><b style="color:var(--accent)" id="is-val">$0</b></div><input type="range" min="0" max="1000" step="10" value="0" oninput="OS.runItemSimUpdate('${bid}',${iid},this.value)"></div><button class="btn-action" style="background:var(--success); color:#000; font-weight:bold; margin-top:10px;" onclick="OS.applyItemSim('${bid}',${iid})">Commit to Plan</button></div>`;
                 });
-                setTimeout(() => OS.runItemSimUpdate(bid, iid, 0), 50);
             },
             runItemSimUpdate(bid, iid, val) {
                 const b = Store.data.buckets.find(x => x.id === bid), e = b.expenses.find(x => x.id === iid), extra = parseFloat(val);
                 document.getElementById('is-val').innerText = `+${this.fmt(extra)}`;
                 const base = Store.simulateBatch([e], 0, 'avalanche'), sim = Store.simulateBatch([e], extra, 'avalanche');
-                document.getElementById('is-time').innerText = `${sim.months} mo`; document.getElementById('is-save').innerText = `Save ${this.fmt(base.interest - sim.interest)}`;
-                const ctx = document.getElementById('item-sim-chart'); if (ctx) { if (this.charts['itemSim']) this.charts['itemSim'].destroy(); this.charts['itemSim'] = new Chart(ctx, { type: 'line', data: { labels: Array.from({ length: Math.min(60, sim.months) }, (_, i) => `Mo ${i}`), datasets: [{ label: 'Current', data: base.history.slice(0, 60), borderColor: '#f87171', borderWidth: 2, pointRadius: 0, fill: true, backgroundColor: 'rgba(248,113,113,0.1)' }, { label: 'Simulated', data: sim.history.slice(0, 60), borderColor: '#4ade80', borderWidth: 2, pointRadius: 0, fill: true, backgroundColor: 'rgba(74,222,128,0.1)' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8' } } }, scales: { y: { display: false }, x: { display: false } } } }); }
-                e.tempExtra = extra;
+                document.getElementById('is-time').innerText = `${sim.months} mo`; document.getElementById('is-save').innerText = `Save ${this.fmt(base.interest - sim.interest)}`; e.tempExtra = extra;
             },
             applyItemSim(bid, iid) {
                 const b = Store.data.buckets.find(x => x.id === bid), e = b.expenses.find(x => x.id === iid);
