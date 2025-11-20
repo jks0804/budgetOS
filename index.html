@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS v29: Order & Sentinel</title>
+    <title>BudgetOS v30: Crystal Clear</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -49,39 +49,79 @@
 
         #desktop {
             position: absolute;
-            top: 40px;
+            top: 48px;
             bottom: 0;
             left: 0;
             right: 0;
             z-index: 1;
         }
 
-        /* Top Bar */
+        /* --- Top Bar (Fixed Layout) --- */
         #top-bar {
             position: absolute;
             top: 0;
             left: 0;
             right: 0;
-            height: 40px;
-            background: rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(12px);
+            height: 48px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(16px);
             border-bottom: 1px solid var(--win-border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 20px;
+            padding: 0 24px;
             z-index: 1000;
+        }
+
+        .logo {
+            font-weight: 700;
+            letter-spacing: 1px;
             font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .metrics-group {
+            display: flex;
+            gap: 32px;
+            height: 100%;
+            align-items: center;
         }
 
         .metric {
             display: flex;
-            gap: 8px;
-            align-items: center;
+            flex-direction: column;
+            justify-content: center;
+            height: 100%;
+            min-width: 80px;
+        }
+
+        .metric span {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            line-height: 1;
+            margin-bottom: 2px;
         }
 
         .metric b {
+            font-size: 1rem;
+            color: white;
             font-weight: 600;
+            line-height: 1;
+        }
+
+        .metric.inc b {
+            color: white;
+        }
+
+        .metric.fix b {
+            color: var(--danger);
+        }
+
+        .metric.flo b {
             color: var(--accent);
         }
 
@@ -89,7 +129,13 @@
             color: var(--savings);
         }
 
-        /* Windows */
+        #clock {
+            font-variant-numeric: tabular-nums;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        /* --- Windows --- */
         .window {
             position: absolute;
             width: 660px;
@@ -173,18 +219,15 @@
             overflow-y: auto;
         }
 
-        /* --- Grid System (Expanded for Sorting) --- */
-        /* Move | Lock | Freq | Name | Ctrl | Amt | Del */
+        /* --- Grid System --- */
         .cols-expense {
             grid-template-columns: 18px 24px 30px 1fr 60px 80px 24px;
         }
 
-        /* Move | Lock | Name | Bal | APR | Ctrl | Act */
         .cols-debt {
             grid-template-columns: 18px 24px 1fr 85px 50px 100px 50px;
         }
 
-        /* Move | Lock | Name | Saved | Goal | Ctrl | Del */
         .cols-savings {
             grid-template-columns: 18px 24px 1fr 80px 80px 90px 24px;
         }
@@ -274,59 +317,7 @@
             color: var(--accent);
         }
 
-        .win-dashboard {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px;
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 8px;
-            margin-bottom: 10px;
-            border: 1px solid var(--win-border);
-        }
-
-        .dash-item {
-            text-align: center;
-            flex: 1;
-        }
-
-        .dash-label {
-            font-size: 0.7rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .dash-value {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: white;
-        }
-
-        .dash-sep {
-            width: 1px;
-            height: 25px;
-            background: var(--win-border);
-        }
-
-        .priority-control {
-            background: rgba(0, 0, 0, 0.3);
-            padding: 10px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            border: 1px solid var(--win-border);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        input[type=range] {
-            flex: 1;
-            cursor: pointer;
-            accent-color: var(--accent);
-            height: 4px;
-        }
-
+        /* Inputs */
         input {
             background: transparent;
             border: none;
@@ -443,6 +434,13 @@
             animation: pulseText 2s infinite;
         }
 
+        .debt-split {
+            font-family: monospace;
+            color: #94a3b8;
+            opacity: 0.8;
+            margin-left: 8px;
+        }
+
         @keyframes pulseText {
             0% {
                 opacity: 1;
@@ -455,6 +453,60 @@
             100% {
                 opacity: 1;
             }
+        }
+
+        /* Dash & Controls */
+        .win-dashboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border: 1px solid var(--win-border);
+        }
+
+        .dash-item {
+            text-align: center;
+            flex: 1;
+        }
+
+        .dash-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .dash-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .dash-sep {
+            width: 1px;
+            height: 25px;
+            background: var(--win-border);
+        }
+
+        .priority-control {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid var(--win-border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type=range] {
+            flex: 1;
+            cursor: pointer;
+            accent-color: var(--accent);
+            height: 4px;
         }
 
         #dock {
@@ -562,19 +614,77 @@
             width: 100%;
             cursor: pointer;
         }
+
+        /* Wizard */
+        .type-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .type-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .type-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .type-card.selected {
+            border-color: var(--accent);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .icon-option {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            transition: 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .icon-option:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .icon-option.selected {
+            background: var(--accent);
+            color: #0f172a;
+            border-color: white;
+        }
     </style>
 </head>
 
 <body>
     <canvas id="space-canvas"></canvas>
     <div id="top-bar">
-        <div style="font-weight:700; letter-spacing:1px;">FLOW<span style="color:var(--accent)">OS</span> <span
-                style="font-weight:400; opacity:0.5; font-size:0.8em;">v29</span></div>
+        <div class="logo"><i class="fas fa-layer-group" style="color:var(--accent)"></i> FLOW OS v30</div>
         <div class="metrics-group">
-            <div class="metric">Income: <b id="disp-income">$0.00</b></div>
-            <div class="metric">Fixed: <b id="disp-locked" style="color:var(--danger)">$0.00</b></div>
-            <div class="metric">Flow: <b id="disp-flow">$0.00</b></div>
-            <div class="metric sav">Saved: <b id="disp-saved">$0.00</b></div>
+            <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
+            <div class="metric fix"><span>Fixed</span><b id="disp-locked">$0.00</b></div>
+            <div class="metric flo"><span>Flow</span><b id="disp-flow">$0.00</b></div>
+            <div class="metric sav"><span>Saved</span><b id="disp-saved">$0.00</b></div>
         </div>
         <div id="clock">00:00</div>
     </div>
@@ -606,7 +716,7 @@
             seed() {
                 this.data.incomes = [5000];
                 this.data.buckets = [
-                    { id: 'b_savings', name: 'Future', type: 'savings', color: '#a855f7', icon: 'fa-piggy-bank', weight: 10, expenses: [{ id: 1, name: 'Savings', amount: 0, saved: 2000, goal: 10000, weight: 5, locked: false }] },
+                    { id: 'b_savings', name: 'Future', type: 'savings', color: '#c084fc', icon: 'fa-piggy-bank', weight: 10, expenses: [{ id: 1, name: 'Savings', amount: 0, saved: 2000, goal: 10000, weight: 5, locked: false }] },
                     { id: 'b_bills', name: 'Bills', type: 'expense', color: '#f87171', icon: 'fa-home', weight: 0, expenses: [{ id: 2, name: 'Rent', amount: 1600, locked: true, freq: 'mo' }] },
                     { id: 'b_debt', name: 'Loans', type: 'debt', color: '#f59e0b', icon: 'fa-bomb', weight: 5, expenses: [{ id: 3, name: 'Visa', balance: 4500, apr: 19.5, amount: 120, weight: 10, locked: true }] }
                 ];
@@ -672,7 +782,7 @@
 
             calcDebtProjection(e) {
                 const bal = parseFloat(e.balance) || 0; const rate = (parseFloat(e.apr) || 0) / 100 / 12; const pmt = parseFloat(e.amount) || 0;
-                e.monthsToGoal = 0;
+                e.monthsToGoal = 0; e.interestSplit = null;
                 if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; }
                 if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
                 const interest = bal * rate;
@@ -682,6 +792,8 @@
                     e.status = "ok";
                     const n = -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate);
                     e.monthsToGoal = Math.ceil(n); e.meta = `Free in ${e.monthsToGoal} mo`;
+                    // Calculate Split for display
+                    e.interestSplit = { int: interest, prin: pmt - interest };
                 }
             },
             calcSavingsProjection(e) {
@@ -718,7 +830,7 @@
                 return { months, interest: totalInterest };
             },
 
-            // --- Actions ---
+            // Actions
             addBucket(name, color, icon, weight, type) { const id = 'b_' + Date.now(); let exp = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; if (type === 'debt') exp = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; if (type === 'savings') exp = [{ id: Date.now(), name: 'Goal', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; this.data.buckets.push({ id, name, color, icon, weight: parseInt(weight), type, expenses: exp }); this.save(); OS.renderDock(); return id; },
             deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); } },
             addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const ni = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true, freq: 'mo' }; if (b.type === 'debt') { ni.balance = 0; ni.apr = 0; } if (b.type === 'savings') { ni.saved = 0; ni.goal = 0; ni.locked = false; } b.expenses.push(ni); this.save(); },
@@ -838,6 +950,10 @@
             renderDebtRow(bid, e) {
                 const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
                 const cursor = e.monthsToGoal > 12 ? 'pointer' : 'default';
+                let splitInfo = '';
+                if (e.interestSplit && e.status !== 'danger' && e.amount > 0) {
+                    splitInfo = `<span class="debt-split">(Int: ${this.fmt(e.interestSplit.int)} | Prin: ${this.fmt(e.interestSplit.prin)})</span>`;
+                }
                 return `
             <div class="row-item grid-row cols-debt ${e.locked ? 'locked' : 'debt-row'} ${e.status === 'danger' ? 'underwater' : ''}">
                 ${this.renderSort(bid, e.id)}
@@ -850,7 +966,7 @@
                     <button class="btn-icon" onclick="OS.openItemSim('${bid}',${e.id})" style="color:var(--warning)"><i class="fas fa-rocket"></i></button>
                     <button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">×</button>
                 </div>
-                <div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow'} ${this.fmt(e.amount)}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
+                <div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow'} ${this.fmt(e.amount)} ${splitInfo}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
             </div>
         `;
             },
@@ -904,27 +1020,9 @@
                 const extra = b.tempExtra || 0;
                 const strat = b.tempStrat || 'avalanche';
                 if (extra > 0) {
-                    // Calculate projected new fixed total to check sentinel
-                    let newLockedAmt = 0;
-                    // Logic to see WHO gets the money based on strategy
-                    let debts = JSON.parse(JSON.stringify(b.expenses)); // Clone for strategy calc
-                    let targetId = null;
-                    if (strat === 'even') {
-                        // Simulating split is hard for sentinel check, assuming 'even' split locks all
-                    } else {
-                        // Find target
-                        if (strat === 'snowball') debts.sort((a, b) => (parseFloat(a.balance) || 0) - (parseFloat(b.balance) || 0));
-                        else debts.sort((a, b) => (parseFloat(b.apr) || 0) - (parseFloat(a.apr) || 0));
-                        targetId = debts.find(d => (parseFloat(d.balance) || 0) > 0)?.id;
-                    }
-
-                    // SENTINEL CHECK
-                    let currentFixed = Store.lockedTotal;
-                    // Subtract old amount of target, add new amount
-                    // Note: This is complex because 'lockedTotal' is global. 
-                    // Simplified check: Current Available Flow >= Extra?
+                    // Sentinel Check before applying
                     if (extra > Store.availableFlow) {
-                        if (!confirm("Warning: This payment plan exceeds your current Free Flow! This will put you Over Budget. Proceed?")) return;
+                        if (!confirm("Warning: This plan exceeds your current Free Flow! This will put you Over Budget. Proceed?")) return;
                     }
 
                     // Apply
@@ -932,9 +1030,17 @@
                         const active = b.expenses.filter(d => parseFloat(d.balance) > 0);
                         const split = extra / active.length;
                         active.forEach(d => { d.amount = (parseFloat(d.amount) || 0) + split; d.locked = true; });
-                    } else if (targetId) {
-                        let t = b.expenses.find(e => e.id === targetId);
-                        t.amount = (parseFloat(t.amount) || 0) + extra; t.locked = true;
+                    } else {
+                        // Find target
+                        let debts = JSON.parse(JSON.stringify(b.expenses));
+                        if (strat === 'snowball') debts.sort((a, b) => (parseFloat(a.balance) || 0) - (parseFloat(b.balance) || 0));
+                        else debts.sort((a, b) => (parseFloat(b.apr) || 0) - (parseFloat(a.apr) || 0));
+
+                        const targetId = debts.find(d => (parseFloat(d.balance) || 0) > 0)?.id;
+                        if (targetId) {
+                            let t = b.expenses.find(e => e.id === targetId);
+                            t.amount = (parseFloat(t.amount) || 0) + extra; t.locked = true;
+                        }
                     }
                     Store.save();
                     this.closeWindow(`batch-sim-${bid}`);
@@ -988,7 +1094,7 @@
             selectIcon(el, i, id) { document.getElementById(`nb-icon-${id}`).value = i; document.querySelectorAll(`#win-${id} .icon-option`).forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
             renderCharts() { if (this.charts['flow']) this.charts['flow'].destroy(); if (this.charts['buckets']) this.charts['buckets'].destroy(); const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets'); if (!ctxFlow || !ctxBuckets) return; this.charts['flow'] = new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } } }); const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(b.name); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); }); this.charts['buckets'] = new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly Allocation', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { display: false } } } }); },
             createWindow(id, title, icon, color, gen) { this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex; w.style.left = (window.innerWidth / 2 - 320 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div style="display:flex; gap:8px; align-items:center;"><i class="fas ${icon}" style="color:${color}"></i> ${title}</div><div class="win-controls"><button class="win-btn btn-min" onclick="OS.minimize('${id}')">_</button><button class="win-btn btn-close" onclick="OS.closeWindow('${id}')">×</button></div></div><div class="win-body" id="body-${id}"></div>`; w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock(); },
-            renderContent(id) { if (this.windows[id]) document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); if (id === 'analytics') setTimeout(() => this.renderCharts(), 50); },
+            renderContent(id) { if (this.windows[id]) document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); },
             refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
             closeWindow(id) { const w = document.getElementById(`win-${id}`); if (w) w.remove(); delete this.windows[id]; this.renderDock(); },
             minimize(id) { document.getElementById(`win-${id}`).style.display = 'none'; this.renderDock(); },
