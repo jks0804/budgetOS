@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS v28: Strategic Command</title>
+    <title>BudgetOS v29: Order & Sentinel</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -56,7 +56,7 @@
             z-index: 1;
         }
 
-        /* --- Top Bar --- */
+        /* Top Bar */
         #top-bar {
             position: absolute;
             top: 0;
@@ -74,11 +74,6 @@
             font-size: 14px;
         }
 
-        .metrics-group {
-            display: flex;
-            gap: 24px;
-        }
-
         .metric {
             display: flex;
             gap: 8px;
@@ -94,10 +89,10 @@
             color: var(--savings);
         }
 
-        /* --- Windows --- */
+        /* Windows */
         .window {
             position: absolute;
-            width: 640px;
+            width: 660px;
             min-height: 250px;
             background: var(--win-bg);
             backdrop-filter: blur(24px);
@@ -178,17 +173,20 @@
             overflow-y: auto;
         }
 
-        /* --- Grid System --- */
+        /* --- Grid System (Expanded for Sorting) --- */
+        /* Move | Lock | Freq | Name | Ctrl | Amt | Del */
         .cols-expense {
-            grid-template-columns: 30px 35px 1fr 60px 80px 30px;
+            grid-template-columns: 18px 24px 30px 1fr 60px 80px 24px;
         }
 
+        /* Move | Lock | Name | Bal | APR | Ctrl | Act */
         .cols-debt {
-            grid-template-columns: 30px 1fr 85px 50px 100px 60px;
+            grid-template-columns: 18px 24px 1fr 85px 50px 100px 50px;
         }
 
+        /* Move | Lock | Name | Saved | Goal | Ctrl | Del */
         .cols-savings {
-            grid-template-columns: 30px 1fr 80px 80px 90px 30px;
+            grid-template-columns: 18px 24px 1fr 80px 80px 90px 24px;
         }
 
         .grid-header {
@@ -242,6 +240,38 @@
         .row-item.spillover {
             border-left-color: var(--success);
             background: rgba(74, 222, 128, 0.1);
+        }
+
+        .row-item.underwater {
+            border-left-color: #dc2626;
+            background: rgba(220, 38, 38, 0.15);
+        }
+
+        /* Sort Handles */
+        .sort-col {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            opacity: 0.3;
+            transition: 0.2s;
+        }
+
+        .sort-col:hover {
+            opacity: 1;
+        }
+
+        .sort-arrow {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 8px;
+            cursor: pointer;
+            line-height: 6px;
+            padding: 0;
+        }
+
+        .sort-arrow:hover {
+            color: var(--accent);
         }
 
         .win-dashboard {
@@ -407,6 +437,26 @@
             cursor: pointer;
         }
 
+        .meta-danger {
+            color: #fca5a5;
+            font-weight: bold;
+            animation: pulseText 2s infinite;
+        }
+
+        @keyframes pulseText {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
         #dock {
             position: absolute;
             bottom: 20px;
@@ -502,7 +552,6 @@
             margin-bottom: 20px;
         }
 
-        /* Selector for Strategy */
         select.sim-select {
             background: rgba(0, 0, 0, 0.3);
             border: 1px solid var(--win-border);
@@ -520,7 +569,7 @@
     <canvas id="space-canvas"></canvas>
     <div id="top-bar">
         <div style="font-weight:700; letter-spacing:1px;">FLOW<span style="color:var(--accent)">OS</span> <span
-                style="font-weight:400; opacity:0.5; font-size:0.8em;">v28</span></div>
+                style="font-weight:400; opacity:0.5; font-size:0.8em;">v29</span></div>
         <div class="metrics-group">
             <div class="metric">Income: <b id="disp-income">$0.00</b></div>
             <div class="metric">Fixed: <b id="disp-locked" style="color:var(--danger)">$0.00</b></div>
@@ -566,7 +615,7 @@
                 if (!this.data.buckets) this.data.buckets = [];
                 this.data.buckets.forEach(b => {
                     if (!b.type) b.type = 'expense'; if (typeof b.weight === 'undefined') b.weight = 5; if (!b.expenses) b.expenses = [];
-                    b.expenses.forEach(e => { if (typeof e.locked === 'undefined') e.locked = true; if (typeof e.weight === 'undefined') e.weight = 1; if (typeof e.freq === 'undefined') e.freq = 'mo'; if (b.type === 'debt' && typeof e.balance === 'undefined') e.balance = 0; if (b.type === 'savings' && typeof e.saved === 'undefined') e.saved = 0; });
+                    b.expenses.forEach(e => { if (typeof e.locked === 'undefined') e.locked = true; if (typeof e.weight === 'undefined') e.weight = 1; if (typeof e.freq === 'undefined') e.freq = 'mo'; if (b.type === 'debt' && typeof e.balance === 'undefined') e.balance = 0; });
                 });
             },
             save() { this.calculate(); localStorage.setItem(this.dbKey, JSON.stringify(this.data)); OS.refreshAll(); },
@@ -576,17 +625,13 @@
                 this.totalIncome = this.data.incomes.reduce((a, b) => a + (parseFloat(b) || 0), 0);
                 let lockedTotal = 0;
                 this.totalSaved = 0;
-
                 this.data.buckets.forEach(b => {
-                    if (b.type === 'savings') {
-                        this.totalSaved += b.expenses.reduce((s, e) => s + (parseFloat(e.saved) || 0), 0);
-                    }
+                    if (b.type === 'savings') this.totalSaved += b.expenses.reduce((s, e) => s + (parseFloat(e.saved) || 0), 0);
                     b.expenses.forEach(e => { if (!e.locked) e.amount = 0; else lockedTotal += this.getMonthly(e); });
                 });
                 this.availableFlow = Math.max(0, this.totalIncome - lockedTotal);
                 this.lockedTotal = lockedTotal;
 
-                // Flow Distribution
                 const activeBuckets = this.data.buckets.filter(b => b.weight > 0 && b.expenses.some(e => !e.locked));
                 const totalBucketWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
                 let distributedFlow = 0;
@@ -602,7 +647,6 @@
                     });
                 }
 
-                // Spillover
                 const remainingFlow = this.availableFlow - distributedFlow;
                 if (remainingFlow > 0.01) {
                     const savBucket = this.data.buckets.find(b => b.type === 'savings');
@@ -627,13 +671,15 @@
             },
 
             calcDebtProjection(e) {
-                const bal = parseFloat(e.balance) || 0; const pmt = parseFloat(e.amount) || 0; const rate = (parseFloat(e.apr) || 0) / 100 / 12;
+                const bal = parseFloat(e.balance) || 0; const rate = (parseFloat(e.apr) || 0) / 100 / 12; const pmt = parseFloat(e.amount) || 0;
                 e.monthsToGoal = 0;
-                if (bal <= 0) { e.meta = "Paid Off"; return; }
-                if (pmt <= 0) { e.meta = "No Payment"; return; }
+                if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; }
+                if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
                 const interest = bal * rate;
-                if (pmt <= interest) { e.meta = "Interest > Pmt"; }
-                else {
+                if (pmt <= interest) {
+                    e.meta = `Short by $${(interest - pmt).toFixed(2)}/mo`; e.status = "danger";
+                } else {
+                    e.status = "ok";
                     const n = -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate);
                     e.monthsToGoal = Math.ceil(n); e.meta = `Free in ${e.monthsToGoal} mo`;
                 }
@@ -642,53 +688,29 @@
                 const goal = parseFloat(e.goal) || 0; const saved = parseFloat(e.saved) || 0; const pmt = parseFloat(e.amount) || 0;
                 if (e.isSpillover) e.meta = "Spillover";
                 else if (goal > 0) {
-                    if (saved >= goal) e.meta = "Done";
-                    else if (pmt > 0) { e.monthsToGoal = Math.ceil((goal - saved) / pmt); e.meta = `${e.monthsToGoal} mo to goal`; }
-                    else e.meta = "No Pmt";
+                    if (saved >= goal) e.meta = "Done"; else if (pmt > 0) { e.monthsToGoal = Math.ceil((goal - saved) / pmt); e.meta = `${e.monthsToGoal} mo to goal`; } else e.meta = "No Pmt";
                 } else e.meta = "Building";
             },
-
             simulateBatch(items, extra, strategy) {
                 let debts = items.map(i => ({ ...i, bal: parseFloat(i.balance) || 0, rate: (parseFloat(i.apr) || 0) / 100 / 12, min: parseFloat(i.amount) || 0 }));
-
-                // Sort Logic
                 if (strategy === 'snowball') debts.sort((a, b) => a.bal - b.bal);
                 else if (strategy === 'avalanche') debts.sort((a, b) => b.rate - a.rate);
-                // 'even' doesn't sort
-
                 let months = 0; let totalInterest = 0;
                 while (months < 600) {
                     let budget = debts.reduce((s, d) => s + d.min, 0) + extra;
                     let active = debts.filter(d => d.bal > 0);
                     if (active.length === 0) break;
-
-                    // Apply interest and minimums
                     active.forEach(d => {
                         let interest = d.bal * d.rate; totalInterest += interest; d.bal += interest;
-                        let pay = d.min;
-                        if (d.bal < pay) pay = d.bal;
+                        let pay = d.min; if (d.bal < pay) pay = d.bal;
                         d.bal -= pay; budget -= pay;
                     });
-
-                    // Distribute Extra
                     if (budget > 0) {
                         if (strategy === 'even') {
                             let split = budget / active.length;
-                            active.forEach(d => {
-                                if (d.bal > 0) {
-                                    let pay = Math.min(d.bal, split);
-                                    d.bal -= pay; budget -= pay;
-                                }
-                            });
+                            active.forEach(d => { if (d.bal > 0) { let pay = Math.min(d.bal, split); d.bal -= pay; budget -= pay; } });
                         } else {
-                            // Snowball/Avalanche (Pour into top)
-                            for (let d of active) {
-                                if (d.bal > 0) {
-                                    let pay = Math.min(d.bal, budget);
-                                    d.bal -= pay; budget -= pay;
-                                    if (budget <= 0.01) break;
-                                }
-                            }
+                            for (let d of active) { if (d.bal > 0) { let pay = Math.min(d.bal, budget); d.bal -= pay; budget -= pay; if (budget <= 0.01) break; } }
                         }
                     }
                     months++;
@@ -696,23 +718,20 @@
                 return { months, interest: totalInterest };
             },
 
-            // Actions
+            // --- Actions ---
             addBucket(name, color, icon, weight, type) { const id = 'b_' + Date.now(); let exp = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; if (type === 'debt') exp = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; if (type === 'savings') exp = [{ id: Date.now(), name: 'Goal', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; this.data.buckets.push({ id, name, color, icon, weight: parseInt(weight), type, expenses: exp }); this.save(); OS.renderDock(); return id; },
             deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); } },
             addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const ni = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true, freq: 'mo' }; if (b.type === 'debt') { ni.balance = 0; ni.apr = 0; } if (b.type === 'savings') { ni.saved = 0; ni.goal = 0; ni.locked = false; } b.expenses.push(ni); this.save(); },
             updateItem(bid, iid, f, v) {
                 const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid);
                 if (e) {
-                    // Budget Sentinel
                     if (e.locked && (f === 'amount' || f === 'freq')) {
                         let tAmount = (f === 'amount') ? parseFloat(v) : e.amount;
                         let tFreq = (f === 'freq') ? v : e.freq;
                         let mCost = tFreq === 'yr' ? tAmount / 12 : tAmount;
                         let currLocked = 0;
                         this.data.buckets.forEach(bk => bk.expenses.forEach(ex => { if (ex.locked && ex.id !== iid) currLocked += this.getMonthly(ex); }));
-                        if (currLocked + mCost > this.totalIncome) {
-                            if (!confirm("Warning: This exceeds your Total Income! Proceed?")) { OS.refreshAll(); return; }
-                        }
+                        if (currLocked + mCost > this.totalIncome) { if (!confirm("Warning: This exceeds your Total Income! Proceed?")) { OS.refreshAll(); return; } }
                     }
                     if (f === 'amount') { e.amount = parseFloat(v); e.locked = true; } else e[f] = v;
                     if (b.type === 'debt' && (f === 'balance' || f === 'apr')) {
@@ -726,6 +745,13 @@
             toggleLock(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); e.locked = !e.locked; if (!e.locked) { e.weight = 1; e.freq = 'mo'; } this.save(); },
             toggleFreq(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (e.locked) e.freq = e.freq === 'yr' ? 'mo' : 'yr'; this.save(); },
             deleteItem(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); if (b.expenses.length > 1) { b.expenses = b.expenses.filter(x => x.id !== iid); this.save(); } },
+            moveItem(bid, iid, dir) {
+                const b = this.data.buckets.find(x => x.id === bid);
+                const idx = b.expenses.findIndex(x => x.id === iid);
+                if (dir === -1 && idx > 0) { [b.expenses[idx], b.expenses[idx - 1]] = [b.expenses[idx - 1], b.expenses[idx]]; }
+                else if (dir === 1 && idx < b.expenses.length - 1) { [b.expenses[idx], b.expenses[idx + 1]] = [b.expenses[idx + 1], b.expenses[idx]]; }
+                this.save();
+            },
             exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'budget_os.json'; a.click(); },
             importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); }
         };
@@ -781,9 +807,9 @@
                     else rows = bucket.expenses.map(e => this.renderExpenseRow(id, e)).join('');
 
                     let gridHeader = '';
-                    if (bucket.type === 'debt') gridHeader = `<div class="grid-header grid-row cols-debt"><div></div><div>NAME</div><div>BALANCE</div><div>APR</div><div>CONTROL</div><div></div></div>`;
-                    else if (bucket.type === 'savings') gridHeader = `<div class="grid-header grid-row cols-savings"><div></div><div>NAME</div><div>SAVED</div><div>GOAL</div><div>FLOW</div><div></div></div>`;
-                    else gridHeader = `<div class="grid-header grid-row cols-expense"><div></div><div>FREQ</div><div>NAME</div><div>CTRL</div><div>AMT</div><div></div></div>`;
+                    if (bucket.type === 'debt') gridHeader = `<div class="grid-header grid-row cols-debt"><div></div><div></div><div>NAME</div><div>BALANCE</div><div>APR</div><div>CONTROL</div><div></div></div>`;
+                    else if (bucket.type === 'savings') gridHeader = `<div class="grid-header grid-row cols-savings"><div></div><div></div><div>NAME</div><div>SAVED</div><div>GOAL</div><div>FLOW</div><div></div></div>`;
+                    else gridHeader = `<div class="grid-header grid-row cols-expense"><div></div><div></div><div>FREQ</div><div>NAME</div><div>CTRL</div><div>AMT</div><div></div></div>`;
 
                     let footer = ``;
                     if (bucket.type === 'debt') footer = `<button class="btn-action" style="background:var(--warning); color:#000; margin-bottom:5px;" onclick="OS.openBatchSim('${id}')"><i class="fas fa-chess-board"></i> Simulator</button>`;
@@ -800,19 +826,21 @@
             `;
                 });
             },
+            renderSort(bid, id) { return `<div class="sort-col"><button class="sort-arrow" onclick="Store.moveItem('${bid}',${id},-1)">▲</button><button class="sort-arrow" onclick="Store.moveItem('${bid}',${id},1)">▼</button></div>`; },
 
             renderExpenseRow(bid, e) {
                 const isAnnual = e.freq === 'yr'; const freqBtn = e.locked ? `<button class="freq-btn ${isAnnual ? 'yr' : ''}" onclick="Store.toggleFreq('${bid}',${e.id})">${isAnnual ? 'YR' : 'MO'}</button>` : `<div style="width:30px"></div>`;
                 const ctrl = e.locked ? `<div style="width:1px"></div>` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
                 const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">` : `<input value="${(e.amount || 0).toFixed(2)}" readonly style="text-align:right; font-weight:bold; color:var(--accent)">`;
                 let meta = ''; if (e.locked && isAnnual) meta = `<div class="row-meta"><span class="meta-warn">Annual Bill</span><span>/12 = ${this.fmt(e.amount / 12)}/mo</span></div>`;
-                return `<div class="row-item grid-row cols-expense ${e.locked ? 'locked' : 'flow'}"><button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button>${freqBtn}<input type="text" value="${e.name}" placeholder="Label" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)">${ctrl}${inp}<button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">×</button>${meta}</div>`;
+                return `<div class="row-item grid-row cols-expense ${e.locked ? 'locked' : 'flow'}">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button>${freqBtn}<input type="text" value="${e.name}" placeholder="Label" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)">${ctrl}${inp}<button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">×</button>${meta}</div>`;
             },
             renderDebtRow(bid, e) {
                 const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
                 const cursor = e.monthsToGoal > 12 ? 'pointer' : 'default';
                 return `
-            <div class="row-item grid-row cols-debt ${e.locked ? 'locked' : 'debt-row'}">
+            <div class="row-item grid-row cols-debt ${e.locked ? 'locked' : 'debt-row'} ${e.status === 'danger' ? 'underwater' : ''}">
+                ${this.renderSort(bid, e.id)}
                 <button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button>
                 <input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)">
                 <input type="number" value="${e.balance}" onchange="Store.updateItem('${bid}',${e.id},'balance',this.value)">
@@ -822,14 +850,14 @@
                     <button class="btn-icon" onclick="OS.openItemSim('${bid}',${e.id})" style="color:var(--warning)"><i class="fas fa-rocket"></i></button>
                     <button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">×</button>
                 </div>
-                <div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow'} ${this.fmt(e.amount)}</span><span class="meta-highlight" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
+                <div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow'} ${this.fmt(e.amount)}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
             </div>
         `;
             },
             renderSavingsRow(bid, e) {
                 const flowInp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
                 const cursor = e.monthsToGoal > 12 ? 'pointer' : 'default';
-                return `<div class="row-item grid-row cols-savings ${e.isSpillover ? 'spillover' : ''} savings-row"><button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.saved}" onchange="Store.updateItem('${bid}',${e.id},'saved',this.value)"><input type="number" value="${e.goal}" onchange="Store.updateItem('${bid}',${e.id},'goal',this.value)">${flowInp}<button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">×</button><div class="row-meta"><span>${e.isSpillover ? 'Spillover' : 'Flow'}: ${this.fmt(e.amount)}</span><span class="meta-highlight" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'save')">${e.meta || '-'}</span></div></div>`;
+                return `<div class="row-item grid-row cols-savings ${e.isSpillover ? 'spillover' : ''} savings-row">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})"><i class="fas ${e.locked ? 'fa-lock' : 'fa-water'}" style="color:${e.locked ? '#f87171' : '#38bdf8'}"></i></button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.saved}" onchange="Store.updateItem('${bid}',${e.id},'saved',this.value)"><input type="number" value="${e.goal}" onchange="Store.updateItem('${bid}',${e.id},'goal',this.value)">${flowInp}<button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">×</button><div class="row-meta"><span>${e.isSpillover ? 'Spillover' : 'Flow'}: ${this.fmt(e.amount)}</span><span class="meta-highlight" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'save')">${e.meta || '-'}</span></div></div>`;
             },
 
             openBatchSim(bid) {
@@ -837,7 +865,6 @@
                 const id = `batch-sim-${bid}`;
                 if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
                 this.createWindow(id, 'Strategy Simulator', 'fa-chess-board', '#f59e0b', () => {
-                    // Initial calc with default strategy
                     const strat = document.getElementById('sim-strat-sel') ? document.getElementById('sim-strat-sel').value : 'avalanche';
                     const base = Store.simulateBatch(b.expenses, 0, strat);
                     return `
@@ -877,17 +904,37 @@
                 const extra = b.tempExtra || 0;
                 const strat = b.tempStrat || 'avalanche';
                 if (extra > 0) {
+                    // Calculate projected new fixed total to check sentinel
+                    let newLockedAmt = 0;
+                    // Logic to see WHO gets the money based on strategy
+                    let debts = JSON.parse(JSON.stringify(b.expenses)); // Clone for strategy calc
+                    let targetId = null;
                     if (strat === 'even') {
-                        // Distribute evenly
+                        // Simulating split is hard for sentinel check, assuming 'even' split locks all
+                    } else {
+                        // Find target
+                        if (strat === 'snowball') debts.sort((a, b) => (parseFloat(a.balance) || 0) - (parseFloat(b.balance) || 0));
+                        else debts.sort((a, b) => (parseFloat(b.apr) || 0) - (parseFloat(a.apr) || 0));
+                        targetId = debts.find(d => (parseFloat(d.balance) || 0) > 0)?.id;
+                    }
+
+                    // SENTINEL CHECK
+                    let currentFixed = Store.lockedTotal;
+                    // Subtract old amount of target, add new amount
+                    // Note: This is complex because 'lockedTotal' is global. 
+                    // Simplified check: Current Available Flow >= Extra?
+                    if (extra > Store.availableFlow) {
+                        if (!confirm("Warning: This payment plan exceeds your current Free Flow! This will put you Over Budget. Proceed?")) return;
+                    }
+
+                    // Apply
+                    if (strat === 'even') {
                         const active = b.expenses.filter(d => parseFloat(d.balance) > 0);
                         const split = extra / active.length;
                         active.forEach(d => { d.amount = (parseFloat(d.amount) || 0) + split; d.locked = true; });
-                    } else {
-                        // Find target based on strategy
-                        let target = null;
-                        if (strat === 'snowball') target = b.expenses.slice().sort((a, b) => (parseFloat(a.balance) || 0) - (parseFloat(b.balance) || 0))[0];
-                        else target = b.expenses.slice().sort((a, b) => (parseFloat(b.apr) || 0) - (parseFloat(a.apr) || 0))[0];
-                        if (target) { target.amount = (parseFloat(target.amount) || 0) + extra; target.locked = true; }
+                    } else if (targetId) {
+                        let t = b.expenses.find(e => e.id === targetId);
+                        t.amount = (parseFloat(t.amount) || 0) + extra; t.locked = true;
                     }
                     Store.save();
                     this.closeWindow(`batch-sim-${bid}`);
@@ -926,7 +973,12 @@
             },
             applyItemSim(bid, iid) {
                 const b = Store.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid);
-                if (e.tempExtra > 0) { e.amount = (parseFloat(e.amount) || 0) + e.tempExtra; e.locked = true; Store.save(); this.closeWindow(`sim-${iid}`); }
+                if (e.tempExtra > 0) {
+                    if (e.tempExtra > Store.availableFlow) {
+                        if (!confirm("Warning: This exceeds your current Free Flow. Proceed?")) return;
+                    }
+                    e.amount = (parseFloat(e.amount) || 0) + e.tempExtra; e.locked = true; Store.save(); this.closeWindow(`sim-${iid}`);
+                }
             },
 
             openAnalytics() { const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); this.createWindow(id, 'Analytics', 'fa-chart-pie', '#fbbf24', () => `<div class="chart-container"><canvas id="chart-flow"></canvas></div><div class="chart-container"><canvas id="chart-buckets"></canvas></div>`); setTimeout(() => this.renderCharts(), 50); },
@@ -934,19 +986,9 @@
             createBucketPrompt() { const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); const icons = ['fa-folder', 'fa-home', 'fa-car', 'fa-utensils', 'fa-bolt', 'fa-mobile-alt', 'fa-heart', 'fa-gamepad', 'fa-plane', 'fa-shopping-cart', 'fa-tshirt', 'fa-graduation-cap', 'fa-piggy-bank', 'fa-chart-line', 'fa-gift', 'fa-baby', 'fa-paw', 'fa-credit-card']; const grid = icons.map(ic => `<div class="icon-option ${ic === 'fa-folder' ? 'selected' : ''}" onclick="OS.selectIcon(this,'${ic}','${id}')"><i class="fas ${ic}"></i></div>`).join(''); this.createWindow(id, 'New Project', 'fa-plus', '#fff', () => `<input type="hidden" id="nb-type" value="expense"><input type="hidden" id="nb-icon-${id}" value="fa-folder"><div class="type-selector"><div class="type-card selected" onclick="OS.selectType(this,'expense')"><i class="fas fa-file-invoice-dollar" style="color:#38bdf8"></i><div>Expense</div></div><div class="type-card" onclick="OS.selectType(this,'debt')"><i class="fas fa-credit-card" style="color:#f59e0b"></i><div>Debt</div></div><div class="type-card" onclick="OS.selectType(this,'savings')"><i class="fas fa-piggy-bank" style="color:#a855f7"></i><div>Savings</div></div></div><label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(255,255,255,0.05); padding:8px; margin-bottom:10px;"><label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${grid}</div><label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;"><button class="btn-action" onclick="const type=document.getElementById('nb-type').value; const icon=document.getElementById('nb-icon-${id}').value; const newId=Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>`); },
             selectType(el, t) { document.getElementById('nb-type').value = t; document.querySelectorAll('.type-card').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
             selectIcon(el, i, id) { document.getElementById(`nb-icon-${id}`).value = i; document.querySelectorAll(`#win-${id} .icon-option`).forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
-            renderCharts() {
-                if (this.charts['flow']) this.charts['flow'].destroy();
-                if (this.charts['buckets']) this.charts['buckets'].destroy();
-
-                const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets');
-                if (!ctxFlow || !ctxBuckets) return;
-
-                this.charts['flow'] = new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } } });
-                const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(b.name); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); });
-                this.charts['buckets'] = new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly Allocation', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { display: false } } } });
-            },
+            renderCharts() { if (this.charts['flow']) this.charts['flow'].destroy(); if (this.charts['buckets']) this.charts['buckets'].destroy(); const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets'); if (!ctxFlow || !ctxBuckets) return; this.charts['flow'] = new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } } }); const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(b.name); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); }); this.charts['buckets'] = new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly Allocation', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { display: false } } } }); },
             createWindow(id, title, icon, color, gen) { this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex; w.style.left = (window.innerWidth / 2 - 320 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div style="display:flex; gap:8px; align-items:center;"><i class="fas ${icon}" style="color:${color}"></i> ${title}</div><div class="win-controls"><button class="win-btn btn-min" onclick="OS.minimize('${id}')">_</button><button class="win-btn btn-close" onclick="OS.closeWindow('${id}')">×</button></div></div><div class="win-body" id="body-${id}"></div>`; w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock(); },
-            renderContent(id) { if (this.windows[id]) { document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); if (id === 'analytics') setTimeout(() => this.renderCharts(), 50); } },
+            renderContent(id) { if (this.windows[id]) document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); if (id === 'analytics') setTimeout(() => this.renderCharts(), 50); },
             refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
             closeWindow(id) { const w = document.getElementById(`win-${id}`); if (w) w.remove(); delete this.windows[id]; this.renderDock(); },
             minimize(id) { document.getElementById(`win-${id}`).style.display = 'none'; this.renderDock(); },
