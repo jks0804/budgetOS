@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetOS v49: DebtFree Pro Integration</title>
+    <title>BudgetOS v50: Sim Fixes</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -857,7 +857,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BucketOS v49
+            BucketOS v50
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -940,7 +940,7 @@
         }
         const Confetti = new ParticleSystem();
 
-        /* --- DEBTFREE PRO ENGINE (Ported from v17) --- */
+        /* --- DEBTFREE PRO ENGINE --- */
         const DFPEngine = {
             findBudget(debts, targetMonths, strategy) {
                 let low = debts.reduce((s, d) => s + d.min, 0);
@@ -973,7 +973,7 @@
                         if (a.balance <= 0 && b.balance > 0) return 1;
                         if (b.balance <= 0 && a.balance > 0) return -1;
                         if (strategy === 'avalanche') return b.rate - a.rate;
-                        return a.balance - b.balance; // snowball
+                        return a.balance - b.balance;
                     });
 
                     for (let d of simDebts) {
@@ -1127,7 +1127,13 @@
             toggleWindow(id) {
                 const win = document.getElementById(`win-${id}`);
                 if (win) {
-                    if (win.style.display === 'none') { win.style.display = 'flex'; this.bringToFront(id); }
+                    if (win.style.display === 'none') {
+                        win.style.display = 'flex';
+                        this.bringToFront(id);
+                        // FIX: Restore charts if restoring sim or analytics
+                        if (id.includes('batch-sim-')) OS.runSimUpdate(id.replace('batch-sim-', ''));
+                        if (id === 'analytics') OS.renderCharts();
+                    }
                     else { if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; } else { this.bringToFront(id); } }
                     this.renderDock();
                 } else { if (id === 'analytics') this.openAnalytics(); else if (id === 'settings') this.openSettings(); else this.openBucketWindow(id); }
@@ -1175,7 +1181,7 @@
                 let splitInfo = ''; if (e.interestSplit && e.amount > 0) splitInfo = `(Int: ${this.fmt(e.interestSplit.int)} | Prin: ${this.fmt(e.interestSplit.prin)})`;
                 return `
             <div class="item-container ${e.locked ? 'locked' : 'debt-row'} ${e.status === 'danger' ? 'underwater' : ''}">
-                <div class="grid-row cols-debt">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})">${e.locked ? icon('lock') : icon('unlock')}</button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.balance}" onchange="Store.updateItem('${bid}',${e.id},'balance',this.value)"><input type="number" value="${e.apr}" onchange="Store.updateItem('${bid}',${e.id},'apr',this.value)">${inp}<div class="action-group"><button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">${icon('trash')}</button></div></div>
+                <div class="grid-row cols-debt">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})">${e.locked ? icon('lock') : icon('unlock')}</button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.balance}" onchange="Store.updateItem('${bid}',${e.id},'balance',this.value)"><input type="number" value="${e.apr}" onchange="Store.updateItem('${bid}',${e.id},'apr',this.value)">${inp}<div class="action-group"><button class="btn-icon" onclick="OS.openBatchSim('${bid}', ${e.id})" title="Simulate this Debt">${icon('rocket')}</button><button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">${icon('trash')}</button></div></div>
                 <div class="row-meta"><span>${e.locked ? 'Fixed' : 'Flow'} ${this.fmt(e.amount)} ${splitInfo}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
             </div>`;
             },
@@ -1190,17 +1196,25 @@
             },
 
             /* --- INTEGRATED DEBTFREE PRO SIMULATOR --- */
-            openBatchSim(bid) {
+            openBatchSim(bid, itemId = null) {
                 const id = `batch-sim-${bid}`;
-                if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
+                if (document.getElementById(`win-${id}`)) {
+                    // If switching from Batch to Single or vice versa, we might want to close and reopen
+                    // But for simplicity, let's just bring to front.
+                    return this.bringToFront(id);
+                }
 
-                // Default Settings
                 const b = Store.data.buckets.find(x => x.id === bid);
+                // Defaults
                 if (!b.simSettings) b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
                 const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
                 if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1);
 
-                this.createWindow(id, 'DebtFree Pro Simulator', 'chess', '#f59e0b', () => {
+                // Title Logic
+                const title = itemId ? `Single Debt Simulator` : `DebtFree Pro Simulator`;
+                b.simSettings.targetItem = itemId; // Store target
+
+                this.createWindow(id, title, 'chess', '#f59e0b', () => {
                     return `
                 <div class="dfp-wrapper">
                     <div class="dfp-split">
@@ -1225,7 +1239,7 @@
                             <input type="number" value="${b.simSettings.val}" id="i-val-${bid}" onchange="OS.runSimUpdate('${bid}')" style="background:rgba(255,255,255,0.1); padding:10px; border-radius:6px; font-weight:bold;">
                             
                             <label class="dash-label">Strategy</label>
-                            <select id="s-strat-${bid}" onchange="OS.runSimUpdate('${bid}')" style="background:rgba(255,255,255,0.1); color:white; border:none; padding:10px; width:100%; border-radius:6px; margin-bottom:10px;">
+                            <select id="s-strat-${bid}" onchange="OS.runSimUpdate('${bid}')" style="background:rgba(255,255,255,0.1); color:white; border:none; padding:10px; width:100%; border-radius:6px; margin-bottom:10px; opacity:${itemId ? 0.5 : 1}; pointer-events:${itemId ? 'none' : 'all'}">
                                 <option value="avalanche" ${b.simSettings.strat === 'avalanche' ? 'selected' : ''}>Avalanche (High Interest)</option>
                                 <option value="snowball" ${b.simSettings.strat === 'snowball' ? 'selected' : ''}>Snowball (Low Balance)</option>
                             </select>
@@ -1252,8 +1266,11 @@
                 document.getElementById(`t-mode-t-${bid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`l-val-${bid}`).innerText = mode === 'budget' ? 'Monthly Budget ($)' : 'Target Payoff (Months)';
 
-                // Defaults
-                const min = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+                // Defaults based on if we are single item or batch
+                let scope = b.expenses;
+                if (b.simSettings.targetItem) scope = b.expenses.filter(x => x.id === b.simSettings.targetItem);
+
+                const min = scope.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
                 if (mode === 'budget') document.getElementById(`i-val-${bid}`).value = Math.ceil(min * 1.1);
                 else document.getElementById(`i-val-${bid}`).value = 24;
 
@@ -1276,7 +1293,10 @@
                 b.simSettings.val = val; b.simSettings.strat = strat;
 
                 // Map Data for Engine
-                const debts = b.expenses.map(e => ({
+                let rawDebts = b.expenses;
+                if (b.simSettings.targetItem) rawDebts = b.expenses.filter(x => x.id === b.simSettings.targetItem);
+
+                const debts = rawDebts.map(e => ({
                     id: e.id,
                     name: e.name,
                     balance: parseFloat(e.balance) || 0,
@@ -1443,6 +1463,11 @@
                     const id = this.drag.el.id.replace('win-', '');
                     const rect = this.drag.el.getBoundingClientRect();
                     Store.updateWindowLayout(id, rect.left, rect.top, rect.width, rect.height);
+                    // FIX: Force chart resize after window resize
+                    if (this.drag.mode === 'size') {
+                        if (id.includes('batch-sim-')) OS.runSimUpdate(id.replace('batch-sim-', ''));
+                        if (id === 'analytics') OS.renderCharts();
+                    }
                 }
                 this.drag.active = false;
             }
