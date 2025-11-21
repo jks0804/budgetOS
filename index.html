@@ -10,6 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         :root {
+            /* --- Color Palette --- */
             --bg-dark: #0f172a;
             --win-bg: rgba(30, 41, 59, 0.98);
             --win-border: rgba(255, 255, 255, 0.1);
@@ -40,6 +41,7 @@
             background: var(--bg-dark);
         }
 
+        /* --- Background --- */
         #space-canvas {
             position: fixed;
             top: 0;
@@ -58,7 +60,7 @@
             z-index: 1;
         }
 
-        /* --- TOP BAR --- */
+        /* --- Top Bar --- */
         #top-bar {
             position: absolute;
             top: 0;
@@ -140,10 +142,10 @@
             text-align: right;
         }
 
-        /* --- WINDOWS --- */
+        /* --- Windows --- */
         .window {
             position: absolute;
-            width: 680px;
+            width: 720px;
             min-height: 250px;
             background: var(--win-bg);
             backdrop-filter: blur(20px);
@@ -197,6 +199,11 @@
             font-size: 0.95rem;
         }
 
+        .win-controls {
+            display: flex;
+            gap: 8px;
+        }
+
         .win-btn {
             width: 26px;
             height: 26px;
@@ -223,7 +230,7 @@
             overflow-y: auto;
         }
 
-        /* --- GRID SYSTEM (Hardened) --- */
+        /* --- Grid System --- */
         .cols-expense {
             grid-template-columns: 20px 28px 32px 1fr 60px 80px 36px;
         }
@@ -248,7 +255,7 @@
             letter-spacing: 0.5px;
         }
 
-        /* Item Container for Rows + Meta */
+        /* --- Row Items --- */
         .item-container {
             background: rgba(255, 255, 255, 0.03);
             border-radius: 6px;
@@ -269,6 +276,7 @@
             padding: 8px;
         }
 
+        /* Colors */
         .item-container.locked {
             border-left-color: var(--danger);
             background: rgba(248, 113, 113, 0.05);
@@ -299,6 +307,7 @@
             background: rgba(220, 38, 38, 0.15);
         }
 
+        /* Meta Data Row */
         .row-meta {
             display: flex;
             justify-content: space-between;
@@ -325,7 +334,7 @@
             color: var(--warning);
         }
 
-        /* --- UI ELEMENTS --- */
+        /* --- Controls --- */
         input {
             background: transparent;
             border: none;
@@ -390,6 +399,7 @@
             background: rgba(255, 255, 255, 0.1);
         }
 
+        /* --- Dashboard --- */
         .win-dashboard {
             display: flex;
             justify-content: space-between;
@@ -466,21 +476,6 @@
             color: var(--accent);
         }
 
-        .freq-btn {
-            font-size: 0.6rem;
-            padding: 2px 4px;
-            border-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            background: transparent;
-            color: #cbd5e1;
-            cursor: pointer;
-        }
-
-        .freq-btn.yr {
-            border-color: var(--warning);
-            color: var(--warning);
-        }
-
         .sort-col {
             display: flex;
             flex-direction: column;
@@ -509,7 +504,22 @@
             color: var(--accent);
         }
 
-        /* --- DOCK --- */
+        .freq-btn {
+            font-size: 0.6rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: transparent;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+
+        .freq-btn.yr {
+            border-color: var(--warning);
+            color: var(--warning);
+        }
+
+        /* --- Dock --- */
         #dock {
             position: absolute;
             bottom: 20px;
@@ -568,7 +578,7 @@
             opacity: 1;
         }
 
-        /* --- SIMULATOR --- */
+        /* --- Simulator --- */
         .sim-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -597,12 +607,17 @@
             font-weight: bold;
         }
 
+        .sim-sub {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
         .chart-box {
             background: rgba(0, 0, 0, 0.2);
             border: 1px solid var(--win-border);
             border-radius: 8px;
             padding: 10px;
-            height: 220px;
+            height: 200px;
             margin-bottom: 15px;
         }
 
@@ -612,13 +627,13 @@
             color: white;
             padding: 8px;
             border-radius: 4px;
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             width: 100%;
             cursor: pointer;
             font-family: monospace;
         }
 
-        /* --- ICONS & WIZARD --- */
+        /* --- Icons --- */
         svg.icon {
             width: 1em;
             height: 1em;
@@ -732,6 +747,7 @@
     </div>
 
     <script>
+        /* --- ICONS --- */
         const ICONS = {
             folder: '<path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>',
             home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
@@ -763,7 +779,7 @@
         };
         function icon(n) { return `<svg class="icon" viewBox="0 0 24 24">${ICONS[n] || ICONS['folder']}</svg>`; }
 
-        /* --- CHART CONFIG --- */
+        /* --- CONFIG --- */
         Chart.defaults.color = '#94a3b8';
         Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
 
@@ -896,7 +912,7 @@
             },
             addBucket(n, c, i, w, t) { const id = 'b_' + Date.now(); let ex = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; if (t === 'debt') ex = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; if (t === 'savings') ex = [{ id: Date.now(), name: 'Goal', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; this.data.buckets.push({ id, name: n, color: c, icon: i, weight: parseInt(w), type: t, expenses: ex }); this.save(); OS.renderDock(); return id; },
             deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); } },
-            addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const n = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { n.balance = 0; n.apr = 0; } if (b.type === 'savings') { n.saved = 0; n.goal = 0; n.locked = false; } else { n.freq = 'mo'; } b.expenses.push(n); this.save(); },
+            addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const n = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { n.balance = 0; n.apr = 0; n.strategy = 'fixed'; } if (b.type === 'savings') { n.saved = 0; n.goal = 0; n.locked = false; } else { n.freq = 'mo'; } b.expenses.push(n); this.save(); },
             updateItem(bid, iid, f, v) {
                 const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (!e) return;
                 if (e.locked && (f === 'amount' || f === 'freq')) {
@@ -1020,7 +1036,6 @@
                 const b = Store.data.buckets.find(x => x.id === bid);
                 const extra = parseFloat(val);
                 const allStrats = Store.compareStrategies(b.expenses, extra);
-
                 const sel = document.getElementById('sim-strat-sel');
                 const currentSel = sel.value || 'avalanche';
                 sel.innerHTML = '';
