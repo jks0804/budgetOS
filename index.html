@@ -4,13 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>budgetOS</title>
+    <title>BudgetOS v47: Liquid Motion</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         :root {
-            /* --- THEME --- */
             --bg-dark: #0f172a;
             --win-bg: rgba(30, 41, 59, 0.98);
             --win-border: rgba(255, 255, 255, 0.1);
@@ -41,7 +40,6 @@
             background: var(--bg-dark);
         }
 
-        /* --- LAYOUT --- */
         #space-canvas {
             position: fixed;
             top: 0;
@@ -225,6 +223,31 @@
             overflow-y: auto;
         }
 
+        /* Sticky Footer */
+        .win-footer {
+            padding: 12px 16px;
+            border-top: 1px solid var(--win-border);
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 0 0 12px 12px;
+            flex-shrink: 0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Resize Handle */
+        .resize-handle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 20px;
+            height: 20px;
+            cursor: se-resize;
+            z-index: 10;
+            background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.1) 50%);
+            border-bottom-right-radius: 12px;
+        }
+
         /* --- GRID SYSTEM --- */
         .cols-expense {
             grid-template-columns: 20px 28px 32px 1fr 60px 80px 36px;
@@ -270,7 +293,6 @@
             padding: 8px;
         }
 
-        /* Row Colors */
         .item-container.locked {
             border-left-color: var(--danger);
             background: rgba(248, 113, 113, 0.05);
@@ -301,7 +323,6 @@
             background: rgba(220, 38, 38, 0.15);
         }
 
-        /* Meta Data */
         .row-meta {
             display: flex;
             justify-content: space-between;
@@ -328,7 +349,7 @@
             color: var(--warning);
         }
 
-        /* --- CONTROLS --- */
+        /* --- UI ELEMENTS --- */
         input {
             background: transparent;
             border: none;
@@ -378,7 +399,7 @@
         }
 
         .btn-action {
-            width: 100%;
+            flex: 1;
             padding: 10px;
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--win-border);
@@ -387,13 +408,23 @@
             cursor: pointer;
             font-size: 0.9rem;
             transition: 0.2s;
+            font-weight: 600;
         }
 
         .btn-action:hover {
             background: rgba(255, 255, 255, 0.1);
         }
 
-        /* Dashboard */
+        .btn-danger {
+            border-color: rgba(248, 113, 113, 0.3);
+            color: #fca5a5;
+            background: rgba(248, 113, 113, 0.05);
+        }
+
+        .btn-danger:hover {
+            background: rgba(248, 113, 113, 0.15);
+        }
+
         .win-dashboard {
             display: flex;
             justify-content: space-between;
@@ -403,6 +434,7 @@
             border-radius: 8px;
             margin-bottom: 15px;
             border: 1px solid var(--win-border);
+            flex-shrink: 0;
         }
 
         .dash-item {
@@ -439,6 +471,7 @@
             display: flex;
             align-items: center;
             gap: 12px;
+            flex-shrink: 0;
         }
 
         input[type=range] {
@@ -547,7 +580,7 @@
         }
 
         .dock-icon:hover {
-            transform: translateY(-8px) scale(1.1);
+            transform: translateY(-6px) scale(1.05);
             background: rgba(255, 255, 255, 0.15);
             color: white;
         }
@@ -576,15 +609,15 @@
         .sim-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 12px;
+            gap: 10px;
             margin-bottom: 15px;
         }
 
         .sim-card {
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--win-border);
-            border-radius: 8px;
-            padding: 12px;
+            border-radius: 6px;
+            padding: 10px;
             text-align: center;
         }
 
@@ -601,17 +634,12 @@
             font-weight: 700;
         }
 
-        .sim-sub {
-            font-size: 0.8rem;
-            opacity: 0.7;
-        }
-
         .chart-box {
             background: rgba(0, 0, 0, 0.2);
             border: 1px solid var(--win-border);
             border-radius: 8px;
             padding: 10px;
-            height: 220px;
+            height: 200px;
             margin-bottom: 15px;
         }
 
@@ -704,7 +732,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            budgetOS
+            BucketOS v47
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -788,7 +816,7 @@
 
         /* --- STORE --- */
         const Store = {
-            data: { incomes: [], buckets: [] },
+            data: { incomes: [], buckets: [], layout: {} },
             dbKey: 'budget_os_data',
 
             init() { try { const s = localStorage.getItem(this.dbKey); if (s) { this.data = JSON.parse(s); this.sanitize(); } else { this.seed(); } } catch (e) { this.seed(); } this.calculate(); },
@@ -799,9 +827,11 @@
                     { id: 'b_bills', name: 'Bills', type: 'expense', color: '#f87171', icon: 'home', weight: 0, expenses: [{ id: 2, name: 'Rent', amount: 1600, locked: true, freq: 'mo' }] },
                     { id: 'b_debt', name: 'Loans', type: 'debt', color: '#f59e0b', icon: 'bomb', weight: 5, expenses: [{ id: 3, name: 'Visa', balance: 4500, apr: 19.5, amount: 120, weight: 10, locked: true }] }
                 ];
+                this.data.layout = {};
             },
             sanitize() {
                 if (!this.data.buckets) this.data.buckets = [];
+                if (!this.data.layout) this.data.layout = {};
                 this.data.buckets.forEach(b => {
                     if (!b.type) b.type = 'expense';
                     b.expenses.forEach(e => { if (typeof e.locked === 'undefined') e.locked = true; });
@@ -905,7 +935,7 @@
                 return results;
             },
             addBucket(n, c, i, w, t) { const id = 'b_' + Date.now(); let ex = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; if (t === 'debt') ex = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; if (t === 'savings') ex = [{ id: Date.now(), name: 'Goal', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; this.data.buckets.push({ id, name: n, color: c, icon: i, weight: parseInt(w), type: t, expenses: ex }); this.save(); OS.renderDock(); return id; },
-            deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); this.save(); OS.closeWindow(id); OS.renderDock(); } },
+            deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); delete this.data.layout[id]; this.save(); OS.closeWindow(id); OS.renderDock(); } },
             addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const n = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { n.balance = 0; n.apr = 0; n.strategy = 'fixed'; } if (b.type === 'savings') { n.saved = 0; n.goal = 0; n.locked = false; } else { n.freq = 'mo'; } b.expenses.push(n); this.save(); },
             updateItem(bid, iid, f, v) {
                 const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (!e) return;
@@ -923,6 +953,14 @@
             toggleFreq(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (e.locked) e.freq = e.freq === 'yr' ? 'mo' : 'yr'; this.save(); },
             deleteItem(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); if (b.expenses.length > 1) { b.expenses = b.expenses.filter(x => x.id !== iid); this.save(); } },
             moveItem(bid, iid, dir) { const b = this.data.buckets.find(x => x.id === bid); const idx = b.expenses.findIndex(x => x.id === iid); if ((dir === -1 && idx > 0) || (dir === 1 && idx < b.expenses.length - 1)) { [b.expenses[idx], b.expenses[idx + dir]] = [b.expenses[idx + dir], b.expenses[idx]]; this.save(); } },
+            updateWindowLayout(id, x, y, w, h) {
+                if (!this.data.layout[id]) this.data.layout[id] = {};
+                if (x !== null) this.data.layout[id].x = x;
+                if (y !== null) this.data.layout[id].y = y;
+                if (w !== null) this.data.layout[id].w = w;
+                if (h !== null) this.data.layout[id].h = h;
+                this.save();
+            },
             exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'budget_os.json'; a.click(); },
             importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); }
         };
@@ -942,6 +980,7 @@
                 });
                 ['analytics', 'settings'].forEach(id => { const el = document.getElementById(`dock-${id}`); if (this.windows[id]) el.classList.add('open'); else el.classList.remove('open'); });
             },
+
             toggleWindow(id) {
                 const win = document.getElementById(`win-${id}`);
                 if (win) {
@@ -950,6 +989,7 @@
                     this.renderDock();
                 } else { if (id === 'analytics') this.openAnalytics(); else if (id === 'settings') this.openSettings(); else this.openBucketWindow(id); }
             },
+
             openBucketWindow(id) {
                 const b = Store.data.buckets.find(x => x.id === id); if (!b) return;
                 this.createWindow(id, b.name, b.icon, b.color, () => {
@@ -965,7 +1005,7 @@
                 <div class="win-dashboard"><div class="dash-item"><div class="dash-label">${d1_Lbl}</div><div class="dash-value" style="color:${b.color}">${d1_Val}</div></div><div class="dash-sep"></div><div class="dash-item"><div class="dash-label">${d2_Lbl}</div><div class="dash-value">${d2_Val}</div></div></div>
                 <div class="priority-control"><div style="font-size:0.8rem; color:#94a3b8; white-space:nowrap;">FLOW PRIORITY</div><input type="range" min="0" max="10" step="1" value="${bucket.weight}" onchange="Store.data.buckets.find(x=>x.id=='${id}').weight=this.value;Store.save();"><div style="font-weight:bold;color:var(--accent)">${bucket.weight}</div></div>
                 ${gh}<div style="max-height:250px; overflow-y:auto;">${rows}</div>
-                <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;"><button class="btn-action" style="flex:1" onclick="Store.addItem('${id}')">+ Item</button>${footer}<button class="btn-action" style="flex:1; border-color:rgba(248,113,113,0.3); color:#fca5a5;" onclick="Store.deleteBucket('${id}')">Delete</button></div>
+                <div class="win-footer"><button class="btn-action" style="flex:1" onclick="Store.addItem('${id}')">+ Item</button>${footer}<button class="btn-action btn-danger" style="flex:1;" onclick="Store.deleteBucket('${id}')">Delete</button></div>
             `;
                 });
             },
@@ -1258,18 +1298,50 @@
                         options: {
                             responsive: true, maintainAspectRatio: false,
                             scales: { y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { stacked: true, grid: { display: false }, ticks: { color: '#94a3b8' } } },
-                            plugins: { legend: { display: false } }
+                            plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: $${c.raw}` } } }
                         }
                     });
                 }
             },
-            createWindow(id, title, iconn, color, gen) { this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex; w.style.left = (window.innerWidth / 2 - 320 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title" style="color:${color}">${icon(iconn)} ${title}</div><div class="win-controls"><button class="win-btn" onclick="OS.minimize('${id}')">_</button></div></div><div class="win-body" id="body-${id}"></div>`; w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock(); },
+            createWindow(id, title, iconn, color, gen) {
+                this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex;
+
+                // Restore Layout Position if exists
+                const layout = Store.data.layout[id];
+                if (layout) { w.style.left = layout.x + 'px'; w.style.top = layout.y + 'px'; w.style.width = layout.w + 'px'; w.style.height = layout.h + 'px'; }
+                else { w.style.left = (window.innerWidth / 2 - 340 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; }
+
+                w.innerHTML = `
+            <div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title" style="color:${color}">${icon(iconn)} ${title}</div><div class="win-controls"><button class="win-btn" onclick="OS.minimize('${id}')">_</button></div></div>
+            <div class="win-body" id="body-${id}"></div>
+            <div class="resize-handle" onmousedown="OS.startResize(event,'${id}')"></div>
+        `;
+                w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock();
+            },
             renderContent(id) { if (this.windows[id]) document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); if (id === 'analytics') setTimeout(() => this.renderCharts(), 50); },
             refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
             closeWindow(id) { const w = document.getElementById(`win-${id}`); if (w) w.remove(); delete this.windows[id]; this.renderDock(); },
             minimize(id) { document.getElementById(`win-${id}`).style.display = 'none'; this.renderDock(); },
             bringToFront(id) { const w = document.getElementById(`win-${id}`); if (w) { w.style.display = 'flex'; w.style.zIndex = ++this.zIndex; document.querySelectorAll('.window').forEach(x => x.classList.remove('active')); w.classList.add('active'); } },
-            drag: { active: false, el: null, offX: 0, offY: 0 }, startDrag(e, id) { const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX - el.offsetLeft, offY: e.clientY - el.offsetTop }; this.bringToFront(id); }, onDrag(e) { if (this.drag.active) { e.preventDefault(); this.drag.el.style.left = (e.clientX - this.drag.offX) + 'px'; this.drag.el.style.top = (e.clientY - this.drag.offY) + 'px'; } }, endDrag() { this.drag.active = false; }
+
+            // DRAG & RESIZE
+            drag: { active: false, el: null, offX: 0, offY: 0, mode: null },
+            startDrag(e, id) { const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX - el.offsetLeft, offY: e.clientY - el.offsetTop, mode: 'move' }; this.bringToFront(id); },
+            startResize(e, id) { e.stopPropagation(); const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX, offY: e.clientY, w: el.offsetWidth, h: el.offsetHeight, mode: 'size' }; this.bringToFront(id); },
+            onDrag(e) {
+                if (!this.drag.active) return;
+                e.preventDefault(); const d = this.drag;
+                if (d.mode === 'move') { d.el.style.left = (e.clientX - d.offX) + 'px'; d.el.style.top = (e.clientY - d.offY) + 'px'; }
+                if (d.mode === 'size') { d.el.style.width = (d.w + (e.clientX - d.offX)) + 'px'; d.el.style.height = (d.h + (e.clientY - d.offY)) + 'px'; }
+            },
+            endDrag() {
+                if (this.drag.active && this.drag.el) {
+                    const id = this.drag.el.id.replace('win-', '');
+                    const rect = this.drag.el.getBoundingClientRect();
+                    Store.updateWindowLayout(id, rect.left, rect.top, rect.width, rect.height);
+                }
+                this.drag.active = false;
+            }
         };
 
         const Background = { init() { const c = document.getElementById('space-canvas'); const ctx = c.getContext('2d'); let w, h, stars = []; const r = () => { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }; window.onresize = r; r(); for (let i = 0; i < 100; i++) stars.push({ x: Math.random() * w, y: Math.random() * h, s: Math.random() * 2, v: Math.random() * 0.3 + 0.1 }); const a = () => { ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#fff'; stars.forEach(s => { s.y -= s.v; if (s.y < 0) s.y = h; ctx.globalAlpha = Math.random() * 0.5 + 0.2; ctx.beginPath(); ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2); ctx.fill(); }); requestAnimationFrame(a); }; a(); } };
