@@ -4,13 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>budgetOS</title>
+    <title>BudgetOS v46: Data Viz Pro</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         :root {
-            /* --- Color Palette --- */
+            /* --- THEME --- */
             --bg-dark: #0f172a;
             --win-bg: rgba(30, 41, 59, 0.98);
             --win-border: rgba(255, 255, 255, 0.1);
@@ -41,7 +41,7 @@
             background: var(--bg-dark);
         }
 
-        /* --- Background --- */
+        /* --- LAYOUT --- */
         #space-canvas {
             position: fixed;
             top: 0;
@@ -60,7 +60,7 @@
             z-index: 1;
         }
 
-        /* --- Top Bar --- */
+        /* --- TOP BAR --- */
         #top-bar {
             position: absolute;
             top: 0;
@@ -142,7 +142,7 @@
             text-align: right;
         }
 
-        /* --- Windows --- */
+        /* --- WINDOWS --- */
         .window {
             position: absolute;
             width: 720px;
@@ -230,7 +230,7 @@
             overflow-y: auto;
         }
 
-        /* --- Grid System --- */
+        /* --- GRID SYSTEM --- */
         .cols-expense {
             grid-template-columns: 20px 28px 32px 1fr 60px 80px 36px;
         }
@@ -255,7 +255,6 @@
             letter-spacing: 0.5px;
         }
 
-        /* --- Row Items --- */
         .item-container {
             background: rgba(255, 255, 255, 0.03);
             border-radius: 6px;
@@ -276,7 +275,6 @@
             padding: 8px;
         }
 
-        /* Colors */
         .item-container.locked {
             border-left-color: var(--danger);
             background: rgba(248, 113, 113, 0.05);
@@ -307,7 +305,6 @@
             background: rgba(220, 38, 38, 0.15);
         }
 
-        /* Meta Data Row */
         .row-meta {
             display: flex;
             justify-content: space-between;
@@ -334,7 +331,7 @@
             color: var(--warning);
         }
 
-        /* --- Controls --- */
+        /* --- UI ELEMENTS --- */
         input {
             background: transparent;
             border: none;
@@ -399,7 +396,15 @@
             background: rgba(255, 255, 255, 0.1);
         }
 
-        /* --- Dashboard --- */
+        .btn-danger {
+            border-color: rgba(248, 113, 113, 0.3);
+            color: #fca5a5;
+        }
+
+        .btn-danger:hover {
+            background: rgba(248, 113, 113, 0.1);
+        }
+
         .win-dashboard {
             display: flex;
             justify-content: space-between;
@@ -476,6 +481,21 @@
             color: var(--accent);
         }
 
+        .freq-btn {
+            font-size: 0.6rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: transparent;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+
+        .freq-btn.yr {
+            border-color: var(--warning);
+            color: var(--warning);
+        }
+
         .sort-col {
             display: flex;
             flex-direction: column;
@@ -504,22 +524,7 @@
             color: var(--accent);
         }
 
-        .freq-btn {
-            font-size: 0.6rem;
-            padding: 2px 4px;
-            border-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            background: transparent;
-            color: #cbd5e1;
-            cursor: pointer;
-        }
-
-        .freq-btn.yr {
-            border-color: var(--warning);
-            color: var(--warning);
-        }
-
-        /* --- Dock --- */
+        /* --- DOCK --- */
         #dock {
             position: absolute;
             bottom: 20px;
@@ -553,7 +558,7 @@
         }
 
         .dock-icon:hover {
-            transform: translateY(-6px) scale(1.05);
+            transform: translateY(-8px) scale(1.1);
             background: rgba(255, 255, 255, 0.15);
             color: white;
         }
@@ -578,19 +583,19 @@
             opacity: 1;
         }
 
-        /* --- Simulator --- */
+        /* --- SIMULATOR --- */
         .sim-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            gap: 12px;
             margin-bottom: 15px;
         }
 
         .sim-card {
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--win-border);
-            border-radius: 6px;
-            padding: 10px;
+            border-radius: 8px;
+            padding: 12px;
             text-align: center;
         }
 
@@ -603,8 +608,8 @@
         }
 
         .sim-val {
-            font-size: 1.2rem;
-            font-weight: bold;
+            font-size: 1.4rem;
+            font-weight: 700;
         }
 
         .sim-sub {
@@ -633,7 +638,7 @@
             font-family: monospace;
         }
 
-        /* --- Icons --- */
+        /* --- ICONS & WIZARD --- */
         svg.icon {
             width: 1em;
             height: 1em;
@@ -709,7 +714,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            budgetOS
+            BucketOS v46
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -747,7 +752,6 @@
     </div>
 
     <script>
-        /* --- ICONS --- */
         const ICONS = {
             folder: '<path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>',
             home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
@@ -827,6 +831,7 @@
                 this.availableFlow = Math.max(0, this.totalIncome - lockedTotal);
                 this.lockedTotal = lockedTotal;
 
+                // Flow Distribution
                 const activeBuckets = this.data.buckets.filter(b => b.weight > 0 && b.expenses.some(e => !e.locked));
                 const totalWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
                 let distributed = 0;
@@ -839,6 +844,7 @@
                     });
                 }
 
+                // Spillover
                 const rem = this.availableFlow - distributed;
                 if (rem > 0.01) {
                     const sav = this.data.buckets.find(b => b.type === 'savings');
@@ -1035,11 +1041,17 @@
             runBatchSimUpdate(bid, val) {
                 const b = Store.data.buckets.find(x => x.id === bid);
                 const extra = parseFloat(val);
+
                 const allStrats = Store.compareStrategies(b.expenses, extra);
+
                 const sel = document.getElementById('sim-strat-sel');
                 const currentSel = sel.value || 'avalanche';
                 sel.innerHTML = '';
-                const opts = [{ k: 'avalanche', n: 'Avalanche (High APR)' }, { k: 'snowball', n: 'Snowball (Low Bal)' }, { k: 'even', n: 'Even Split' }];
+                const opts = [
+                    { k: 'avalanche', n: 'Avalanche (High Interest)' },
+                    { k: 'snowball', n: 'Snowball (Low Balance)' },
+                    { k: 'even', n: 'Even Split' }
+                ];
                 opts.forEach(o => {
                     const d = allStrats[o.k];
                     const lbl = `${o.n} | ${d.months}mo | Int: ${OS.fmt(d.interest)}`;
@@ -1184,7 +1196,7 @@
             createBucketPrompt() { const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); const icons = ['folder', 'home', 'car', 'food', 'bolt', 'mobile', 'heart', 'game', 'plane', 'cart', 'shirt', 'grad', 'pig', 'chart', 'gift', 'baby', 'paw', 'card']; const grid = icons.map(ic => `<div class="icon-option ${ic === 'folder' ? 'selected' : ''}" onclick="OS.selectIcon(this,'${ic}','${id}')">${icon(ic)}</div>`).join(''); this.createWindow(id, 'New Project', 'plus', '#fff', () => `<input type="hidden" id="nb-type" value="expense"><input type="hidden" id="nb-icon-${id}" value="folder"><div class="type-selector"><div class="type-card selected" onclick="OS.selectType(this,'expense')">${icon('file')}<div>Expense</div></div><div class="type-card" onclick="OS.selectType(this,'debt')">${icon('card')}<div>Debt</div></div><div class="type-card" onclick="OS.selectType(this,'savings')">${icon('pig')}<div>Savings</div></div></div><label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(255,255,255,0.05); padding:8px; margin-bottom:10px;"><label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${grid}</div><label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;"><button class="btn-action" onclick="const type=document.getElementById('nb-type').value; const icon=document.getElementById('nb-icon-${id}').value; const newId=Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>`); },
             selectType(el, t) { document.getElementById('nb-type').value = t; document.querySelectorAll('.type-card').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
             selectIcon(el, i, id) { document.getElementById(`nb-icon-${id}`).value = i; document.querySelectorAll(`#win-${id} .icon-option`).forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
-            renderCharts() { if (this.charts['flow']) this.charts['flow'].destroy(); if (this.charts['buckets']) this.charts['buckets'].destroy(); const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets'); if (!ctxFlow || !ctxBuckets) return; this.charts['flow'] = new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } } }); const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(b.name); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); }); this.charts['buckets'] = new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly Allocation', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { display: false } } } }); },
+            renderCharts() { if (this.charts['flow']) this.charts['flow'].destroy(); if (this.charts['buckets']) this.charts['buckets'].destroy(); const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets'); if (!ctxFlow || !ctxBuckets) return; this.charts['flow'] = new Chart(ctxFlow, { type: 'doughnut', data: { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } } }); const labels = [], data = [], colors = []; Store.data.buckets.forEach(b => { labels.push(`${b.name}: $${Math.round(b.expenses.reduce((s, e) => s + Store.getMonthly(e), 0))} (${Math.round((b.expenses.reduce((s, e) => s + Store.getMonthly(e), 0) / Store.totalIncome) * 100)}%)`); colors.push(b.color); data.push(b.expenses.reduce((sum, e) => sum + Store.getMonthly(e), 0)); }); this.charts['buckets'] = new Chart(ctxBuckets, { type: 'bar', data: { labels, datasets: [{ label: 'Monthly Allocation', data, backgroundColor: colors, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { display: false } } } }); },
             createWindow(id, title, iconn, color, gen) { this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex; w.style.left = (window.innerWidth / 2 - 320 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title" style="color:${color}">${icon(iconn)} ${title}</div><div class="win-controls"><button class="win-btn" onclick="OS.minimize('${id}')">_</button></div></div><div class="win-body" id="body-${id}"></div>`; w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock(); },
             renderContent(id) { if (this.windows[id]) document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen(); if (id === 'analytics') setTimeout(() => this.renderCharts(), 50); },
             refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
