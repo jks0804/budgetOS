@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="BudgetOS: the visual drop-bucket budget caculator">
+    <meta name="description" content="BudgetOS v66: Aggressive Timeline">
     <meta name="theme-color" content="#0f172a">
-    <title>budgetOS</title>
+    <title>BudgetOS v66: Production</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -918,7 +918,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            budgetOS
+            BudgetOS v66
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -1052,6 +1052,7 @@
                     let money = actualBudget;
                     let monthPays = {};
 
+                    // 1. Accrue Interest & Pay Minimums
                     simDebts.forEach(d => {
                         if (d.balance > 0) {
                             let int = d.balance * (d.rate / 100 / 12);
@@ -1067,10 +1068,13 @@
                         }
                     });
 
+                    // 2. Extra Payment Allocation with Splitting Logic
                     while (money > 0.01) {
+                        // Filter active debts
                         let active = simDebts.filter(d => d.balance > 0.01);
                         if (active.length === 0) break;
 
+                        // Determine Target Group
                         let targetGroup = [];
                         if (strategy === 'avalanche') {
                             let maxRate = Math.max(...active.map(d => d.rate));
@@ -1080,6 +1084,7 @@
                             targetGroup = active.filter(d => Math.abs(d.balance - minBal) < 0.01);
                         }
 
+                        // Distribute Evenly
                         let moneyUsed = 0;
                         let share = money / targetGroup.length;
 
@@ -1091,7 +1096,9 @@
                         });
 
                         money -= moneyUsed;
-                        if (moneyUsed < 0.01 && money > 0) break;
+
+                        // If money was not fully used (because a debt was paid off), loop continues to re-distribute remaining cash
+                        if (moneyUsed < 0.01 && money > 0) break; // Safety break
                     }
 
                     if (!lightweight) { history.push(this.snapshot(simDebts)); velocity.push({ month: months, pays: monthPays }); matrix.push({ month: months, pays: monthPays }); }
@@ -1110,7 +1117,7 @@
                     const s = localStorage.getItem(this.dbKey);
                     if (s) { this.data = JSON.parse(s); this.sanitize(); } else { this.seed(); }
                 } catch (e) { this.seed(); }
-                this.checkPlans();
+                this.checkPlans(); // Check for lifecycle updates
                 this.calculate();
             },
             seed() {
@@ -1133,24 +1140,28 @@
             save() { this.calculate(); try { localStorage.setItem(this.dbKey, JSON.stringify(this.data)); } catch (e) { console.error('Storage Error'); } OS.refreshAll(); },
             getMonthly(e) { return e.freq === 'yr' ? (parseFloat(e.amount) || 0) / 12 : (parseFloat(e.amount) || 0); },
 
+            // LIFECYCLE PLAN CHECK
             checkPlans() {
                 const now = new Date();
                 this.data.buckets.forEach(b => {
                     if (b.payoffPlan && b.payoffPlan.active) {
                         const start = new Date(b.payoffPlan.startDate);
                         const diff = Utils.getMonthDiff(start, now);
+                        // If we are in future relative to start (index 0 is start month)
                         if (diff >= 0 && b.payoffPlan.matrix && b.payoffPlan.matrix[diff]) {
                             const currentRow = b.payoffPlan.matrix[diff];
                             b.expenses.forEach(e => {
                                 if (currentRow.pays[e.id] !== undefined) {
                                     e.amount = currentRow.pays[e.id];
-                                    e.locked = true;
+                                    e.locked = true; // Enforce plan
                                 }
                             });
                             b.payoffPlan.currentMonthIdx = diff;
                         } else if (diff < 0) {
+                            // Pre-plan (shouldn't happen unless time travel)
                             b.payoffPlan.currentMonthIdx = 0;
                         } else {
+                            // Post-plan (Finished)
                             b.payoffPlan.currentMonthIdx = b.payoffPlan.matrix.length;
                         }
                     }
@@ -1160,6 +1171,7 @@
             stopPlan(bid) {
                 const b = this.data.buckets.find(x => x.id === bid);
                 if (b && b.payoffPlan) {
+                    // Restore original amounts
                     if (b.payoffPlan.originalState) {
                         b.expenses.forEach(e => {
                             if (b.payoffPlan.originalState[e.id]) {
@@ -1170,7 +1182,7 @@
                         });
                     }
                     delete b.payoffPlan;
-                    if (b.aggressive) this.toggleAggressive(bid);
+                    if (b.aggressive) this.toggleAggressive(bid); // Reset Aggressive if active
                     else this.save();
                 }
             },
@@ -1180,9 +1192,13 @@
                 if (b) {
                     b.aggressive = !b.aggressive;
                     if (b.aggressive) {
+                        // Snapshot current amounts as the "Floor"
                         b.expenses.forEach(e => { e.minPayment = parseFloat(e.amount) || 0; });
                     } else {
-                        b.expenses.forEach(e => { if (e.minPayment !== undefined) { e.amount = e.minPayment; } });
+                        // Reset to floor
+                        b.expenses.forEach(e => {
+                            if (e.minPayment !== undefined) { e.amount = e.minPayment; }
+                        });
                     }
                     this.save();
                 }
@@ -1195,6 +1211,7 @@
                 this.data.buckets.forEach(b => {
                     if (b.type === 'savings') this.totalSaved += b.expenses.reduce((s, e) => s + (parseFloat(e.saved) || 0), 0);
                     b.expenses.forEach(e => {
+                        // If Aggressive, use minPayment as the locked value, otherwise use amount
                         if (b.aggressive) {
                             if (e.minPayment === undefined) e.minPayment = parseFloat(e.amount) || 0;
                             lockedTotal += e.minPayment;
@@ -1214,14 +1231,25 @@
                 if (totalWeight > 0 && this.availableFlow > 0) {
                     activeBuckets.forEach(b => {
                         const share = this.availableFlow * (parseInt(b.weight) / totalWeight);
+
+                        // Identify Flow Receivers
                         let flowItems = [];
-                        if (b.aggressive) { flowItems = b.expenses; } else { flowItems = b.expenses.filter(e => !e.locked); }
+                        if (b.aggressive) {
+                            flowItems = b.expenses; // ALL items get flow in aggressive mode
+                        } else {
+                            flowItems = b.expenses.filter(e => !e.locked);
+                        }
+
                         const iWeight = flowItems.reduce((s, i) => s + (parseInt(i.weight) || 1), 0);
                         if (iWeight > 0) {
                             flowItems.forEach(i => {
                                 const flowAddon = share * ((parseInt(i.weight) || 1) / iWeight);
-                                if (b.aggressive) { i.amount = (parseFloat(i.minPayment) || 0) + flowAddon; }
-                                else { i.amount = flowAddon; }
+                                if (b.aggressive) {
+                                    // Hybrid: Floor + Flow
+                                    i.amount = (parseFloat(i.minPayment) || 0) + flowAddon;
+                                } else {
+                                    i.amount = flowAddon;
+                                }
                                 distributed += flowAddon;
                             });
                         }
@@ -1352,7 +1380,17 @@
                         if (bucket.payoffPlan && bucket.payoffPlan.active) {
                             const mIdx = bucket.payoffPlan.currentMonthIdx || 0;
                             const totalMos = bucket.payoffPlan.matrix ? bucket.payoffPlan.matrix.length : '?';
-                            planBadge = `<div onclick="OS.openBatchSim('${id}')" style="cursor:pointer; font-size:0.75rem; background:rgba(74, 222, 128, 0.2); color:#4ade80; padding:2px 8px; border-radius:4px; font-weight:bold;" title="View Plan Progress">Plan Month: ${mIdx + 1} of ${totalMos}</div>`;
+
+                            // NEW: Calculate Aggressive Projection for Badge
+                            let suffix = '';
+                            if (bucket.aggressive) {
+                                const currentTotal = bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
+                                const debts = bucket.expenses.map(e => ({ id: e.id, name: e.name, balance: parseFloat(e.balance) || 0, rate: parseFloat(e.apr) || 0, min: 0 }));
+                                const proj = DFPEngine.run(debts, currentTotal, 'avalanche', true);
+                                suffix = ` <span style="color:#fff; opacity:0.7;">(Aggressive: ${proj.months} mo)</span>`;
+                            }
+
+                            planBadge = `<div onclick="OS.openBatchSim('${id}')" style="cursor:pointer; font-size:0.75rem; background:rgba(74, 222, 128, 0.2); color:#4ade80; padding:2px 8px; border-radius:4px; font-weight:bold;" title="View Plan Progress">Plan Month: ${mIdx + 1} of ${totalMos}${suffix}</div>`;
                             footer = `<button class="btn-action" style="background:rgba(248, 113, 113, 0.2); color:#fca5a5; margin-bottom:5px;" onclick="Store.stopPlan('${id}')">Stop Plan</button>`;
                         } else {
                             footer = `<button class="btn-action" style="background:var(--warning); color:#000; margin-bottom:5px;" onclick="OS.openBatchSim('${id}')">${icon('chess')} Payoff Simulator</button>`;
@@ -1426,10 +1464,20 @@
 
                 const b = Store.data.buckets.find(x => x.id === bid);
 
-                // Restore settings from active plan if available, else defaults
-                if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
+                // NEW: If Aggressive, prioritize the CURRENT amount as the budget default
+                let defaultVal = 1000;
+                const currentTotal = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+
+                if (b.aggressive) {
+                    defaultVal = Math.ceil(currentTotal);
+                    b.simSettings = { mode: 'budget', val: defaultVal, strat: 'avalanche' };
+                }
+                // If Plan Active, use plan settings, UNLESS Aggressive is on (Aggressive overrides plan display)
+                else if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
                     b.simSettings = { ...b.payoffPlan.settings };
-                } else if (!b.simSettings) {
+                }
+                // Default fallback
+                else if (!b.simSettings) {
                     b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
                     const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
                     if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1);
@@ -1563,7 +1611,7 @@
 
                 const res = b.simSettings.lastRes;
 
-                // SNAPSHOT CURRENT STATE
+                // SNAPSHOT CURRENT STATE (Only if not already snapped)
                 let originalState = b.payoffPlan && b.payoffPlan.originalState ? b.payoffPlan.originalState : {};
 
                 if (Object.keys(originalState).length === 0) {
@@ -1581,7 +1629,7 @@
                     matrix: res.matrix,
                     totalBudget: res.actualBudget,
                     originalState: originalState,
-                    settings: { ...b.simSettings }
+                    settings: { ...b.simSettings } // Save settings for future review
                 };
 
                 Store.checkPlans(); // Run the update logic immediately
