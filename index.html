@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="BudgetOS v62: Simulator Sync Fix">
+    <meta name="description" content="BudgetOS: the visual drop-bucket budget caculator">
     <meta name="theme-color" content="#0f172a">
-    <title>BudgetOS v62: Production</title>
+    <title>budgetOS</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -890,7 +890,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BudgetOS v62
+            budgetOS
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -1439,7 +1439,20 @@
                 const strat = document.getElementById(`s-strat-${bid}`).value;
                 b.simSettings.val = val; b.simSettings.strat = strat;
 
-                const debts = b.expenses.map(e => ({ id: e.id, name: e.name, balance: parseFloat(e.balance) || 0, rate: parseFloat(e.apr) || 0, min: parseFloat(e.amount) || 0 })).filter(d => d.balance > 0);
+                const debts = b.expenses.map(e => {
+                    // FIX: If plan is active, use ORIGINAL minimums for simulation base
+                    let minPmt = parseFloat(e.amount) || 0;
+                    if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[e.id]) {
+                        minPmt = parseFloat(b.payoffPlan.originalState[e.id].amount) || 0;
+                    }
+                    return {
+                        id: e.id,
+                        name: e.name,
+                        balance: parseFloat(e.balance) || 0,
+                        rate: parseFloat(e.apr) || 0,
+                        min: minPmt
+                    };
+                }).filter(d => d.balance > 0);
 
                 let budget = val;
                 if (b.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, strat);
@@ -1487,11 +1500,14 @@
 
                 const res = b.simSettings.lastRes;
 
-                // SNAPSHOT CURRENT STATE
-                const originalState = {};
-                b.expenses.forEach(e => {
-                    originalState[e.id] = { amount: e.amount, locked: e.locked };
-                });
+                // SNAPSHOT CURRENT STATE (Only if not already snapped)
+                let originalState = b.payoffPlan && b.payoffPlan.originalState ? b.payoffPlan.originalState : {};
+
+                if (Object.keys(originalState).length === 0) {
+                    b.expenses.forEach(e => {
+                        originalState[e.id] = { amount: e.amount, locked: e.locked };
+                    });
+                }
 
                 // SAVE PLAN
                 b.payoffPlan = {
@@ -1516,7 +1532,7 @@
                 const b = Store.data.buckets.find(x => x.id === bid);
                 const item = b.expenses.find(x => x.id === iid);
 
-                // FIX: Use current payment amount (or 50 if 0)
+                // Default to current amount (even if plan active)
                 const defVal = parseFloat(item.amount) || 50;
                 item.simSettings = { mode: 'budget', val: defVal };
 
@@ -1561,7 +1577,6 @@
                 document.getElementById(`t-imode-t-${iid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`l-ival-${iid}`).innerText = mode === 'budget' ? 'Monthly Payment ($)' : 'Target Payoff (Months)';
 
-                // FIX: Use current amount for consistency when toggling back
                 if (mode === 'budget') document.getElementById(`i-ival-${iid}`).value = parseFloat(item.amount) || 50;
                 else document.getElementById(`i-ival-${iid}`).value = 12;
 
@@ -1574,7 +1589,13 @@
                 const val = parseFloat(document.getElementById(`i-ival-${iid}`).value) || 0;
                 item.simSettings.val = val;
 
-                const debts = [{ id: item.id, name: item.name, balance: parseFloat(item.balance) || 0, rate: parseFloat(item.apr) || 0, min: 0 }];
+                // Use original minimum for calculation if available
+                let minPmt = 0;
+                if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[item.id]) {
+                    minPmt = parseFloat(b.payoffPlan.originalState[item.id].amount) || 0;
+                }
+
+                const debts = [{ id: item.id, name: item.name, balance: parseFloat(item.balance) || 0, rate: parseFloat(item.apr) || 0, min: minPmt }];
                 let budget = val;
                 if (item.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, 'avalanche');
 
