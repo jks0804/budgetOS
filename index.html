@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="BudgetOS v64: Aggressive Payoff">
+    <meta name="description" content="BudgetOS: the visual drop-bucket budget caculator">
     <meta name="theme-color" content="#0f172a">
-    <title>BudgetOS v64: Aggressive Mode</title>
+    <title>budgetOS</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -363,10 +363,8 @@
             background: rgba(220, 38, 38, 0.15);
         }
 
-        /* Aggressive Mode Highlight */
         .item-container.aggressive {
             border-left-color: #f97316;
-            /* Orange */
             background: linear-gradient(90deg, rgba(249, 115, 22, 0.1) 0%, rgba(249, 115, 22, 0.01) 100%);
         }
 
@@ -920,7 +918,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BudgetOS v64
+            budgetOS
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -1172,7 +1170,7 @@
                         });
                     }
                     delete b.payoffPlan;
-                    if (b.aggressive) this.toggleAggressive(bid); // Reset Aggressive if active
+                    if (b.aggressive) this.toggleAggressive(bid);
                     else this.save();
                 }
             },
@@ -1182,13 +1180,9 @@
                 if (b) {
                     b.aggressive = !b.aggressive;
                     if (b.aggressive) {
-                        // Snapshot current amounts as the "Floor"
                         b.expenses.forEach(e => { e.minPayment = parseFloat(e.amount) || 0; });
                     } else {
-                        // Reset to floor
-                        b.expenses.forEach(e => {
-                            if (e.minPayment !== undefined) { e.amount = e.minPayment; }
-                        });
+                        b.expenses.forEach(e => { if (e.minPayment !== undefined) { e.amount = e.minPayment; } });
                     }
                     this.save();
                 }
@@ -1198,13 +1192,10 @@
                 this.totalIncome = this.data.incomes.reduce((a, b) => a + (parseFloat(b) || 0), 0);
                 let lockedTotal = 0; this.totalSaved = 0; this.totalMonthlyInflow = 0;
 
-                // 1. Calculate Fixed (Floor)
                 this.data.buckets.forEach(b => {
                     if (b.type === 'savings') this.totalSaved += b.expenses.reduce((s, e) => s + (parseFloat(e.saved) || 0), 0);
                     b.expenses.forEach(e => {
-                        // If Aggressive, use minPayment as the locked value, otherwise use amount
                         if (b.aggressive) {
-                            // Ensure minPayment exists
                             if (e.minPayment === undefined) e.minPayment = parseFloat(e.amount) || 0;
                             lockedTotal += e.minPayment;
                         } else {
@@ -1216,7 +1207,6 @@
                 this.availableFlow = Math.max(0, this.totalIncome - lockedTotal);
                 this.lockedTotal = lockedTotal;
 
-                // 2. Distribute Flow
                 const activeBuckets = this.data.buckets.filter(b => parseInt(b.weight) > 0 && (b.expenses.some(e => !e.locked) || b.aggressive));
                 const totalWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
 
@@ -1224,25 +1214,14 @@
                 if (totalWeight > 0 && this.availableFlow > 0) {
                     activeBuckets.forEach(b => {
                         const share = this.availableFlow * (parseInt(b.weight) / totalWeight);
-
-                        // Identify Flow Receivers
                         let flowItems = [];
-                        if (b.aggressive) {
-                            flowItems = b.expenses; // ALL items get flow in aggressive mode
-                        } else {
-                            flowItems = b.expenses.filter(e => !e.locked);
-                        }
-
+                        if (b.aggressive) { flowItems = b.expenses; } else { flowItems = b.expenses.filter(e => !e.locked); }
                         const iWeight = flowItems.reduce((s, i) => s + (parseInt(i.weight) || 1), 0);
                         if (iWeight > 0) {
                             flowItems.forEach(i => {
                                 const flowAddon = share * ((parseInt(i.weight) || 1) / iWeight);
-                                if (b.aggressive) {
-                                    // Hybrid: Floor + Flow
-                                    i.amount = (parseFloat(i.minPayment) || 0) + flowAddon;
-                                } else {
-                                    i.amount = flowAddon;
-                                }
+                                if (b.aggressive) { i.amount = (parseFloat(i.minPayment) || 0) + flowAddon; }
+                                else { i.amount = flowAddon; }
                                 distributed += flowAddon;
                             });
                         }
@@ -1294,7 +1273,6 @@
                 const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (!e) return;
                 if (f === 'amount') { e.amount = parseFloat(v); e.locked = true; } else e[f] = v;
                 if (b.type === 'debt') {
-                    // If Aggressive, updating amount updates the MINIMUM (Floor)
                     if (b.aggressive && f === 'amount') { e.minPayment = parseFloat(v); }
                     if (f === 'balance' || f === 'apr') {
                         const bal = parseFloat(e.balance) || 0, r = parseFloat(e.apr) || 0;
@@ -1310,7 +1288,24 @@
             moveItem(bid, iid, dir) { const b = this.data.buckets.find(x => x.id === bid); const idx = b.expenses.findIndex(x => x.id === iid); if ((dir === -1 && idx > 0) || (dir === 1 && idx < b.expenses.length - 1)) { [b.expenses[idx], b.expenses[idx + dir]] = [b.expenses[idx + dir], b.expenses[idx]]; this.save(); } },
             updateWindowLayout(id, x, y, w, h) { if (!this.data.layout[id]) this.data.layout[id] = {}; if (x !== null) this.data.layout[id].x = x; if (y !== null) this.data.layout[id].y = y; if (w !== null) this.data.layout[id].w = w; if (h !== null) this.data.layout[id].h = h; this.save(); },
             exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'budget_os.json'; a.click(); },
-            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); }
+            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); },
+
+            stopPlan(bid) {
+                const b = this.data.buckets.find(x => x.id === bid);
+                if (b && b.payoffPlan) {
+                    if (b.payoffPlan.originalState) {
+                        b.expenses.forEach(e => {
+                            if (b.payoffPlan.originalState[e.id]) {
+                                const orig = b.payoffPlan.originalState[e.id];
+                                e.amount = orig.amount;
+                                e.locked = orig.locked;
+                            }
+                        });
+                    }
+                    delete b.payoffPlan;
+                    this.save();
+                }
+            }
         };
 
         /* --- OS & WINDOW MANAGER --- */
@@ -1334,12 +1329,8 @@
             toggleWindow(id) {
                 const win = document.getElementById(`win-${id}`);
                 if (win) {
-                    if (win.style.display === 'none') {
-                        win.style.display = 'flex';
-                        this.bringToFront(id);
-                    } else {
-                        if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; } else { this.bringToFront(id); }
-                    }
+                    if (win.style.display === 'none') { win.style.display = 'flex'; this.bringToFront(id); }
+                    else { if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; } else { this.bringToFront(id); } }
                     this.renderDock();
                 } else { if (id === 'analytics') this.openAnalytics(); else if (id === 'settings') this.openSettings(); else this.openBucketWindow(id); }
             },
@@ -1410,10 +1401,12 @@
                     metaText = `Min: ${this.fmt(e.minPayment || 0)} + Flow: ${this.fmt(flowPart)} <span class="aggressive-badge">AGGRESSIVE</span>`;
                 }
 
+                let splitInfo = ''; if (e.interestSplit && e.amount > 0) splitInfo = `(Int: ${this.fmt(e.interestSplit.int)} | Prin: ${this.fmt(e.interestSplit.prin)})`;
+
                 return `
             <div class="item-container ${e.locked ? 'locked' : 'debt-row'} ${e.status === 'danger' ? 'underwater' : ''} ${aggClass}">
                 <div class="grid-row cols-debt">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})">${e.locked ? icon('lock') : icon('unlock')}</button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.balance}" onchange="Store.updateItem('${bid}',${e.id},'balance',this.value)"><input type="number" value="${e.apr}" onchange="Store.updateItem('${bid}',${e.id},'apr',this.value)">${inp}<div class="action-group"><button class="btn-icon" onclick="OS.openItemSim('${bid}',${e.id})" style="color:var(--warning)">${icon('rocket')}</button><button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">${icon('trash')}</button></div></div>
-                <div class="row-meta"><span>${metaText}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
+                <div class="row-meta"><span>${metaText} ${splitInfo}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:${cursor}" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div>
             </div>`;
             },
             renderSavingsRow(bid, e) {
@@ -1432,6 +1425,8 @@
                 if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
 
                 const b = Store.data.buckets.find(x => x.id === bid);
+
+                // Restore settings from active plan if available, else defaults
                 if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
                     b.simSettings = { ...b.payoffPlan.settings };
                 } else if (!b.simSettings) {
@@ -1442,15 +1437,48 @@
 
                 this.createWindow(id, 'Payoff Simulator', 'chess', '#f59e0b', () => {
                     return `
-                <div class="dfp-wrapper"><div class="dfp-split"><div class="dfp-main"><div class="dfp-tabs"><button class="dfp-tab active" onclick="OS.switchSimTab('${bid}', 'vel')">Velocity Chart</button><button class="dfp-tab" onclick="OS.switchSimTab('${bid}', 'bal')">Balance Chart</button><button class="dfp-tab" onclick="OS.switchSimTab('${bid}', 'mat')">Data Table</button></div><div id="p-vel-${bid}" class="dfp-panel active"><div class="chart-box"><canvas id="c-vel-${bid}"></canvas></div></div><div id="p-bal-${bid}" class="dfp-panel"><div class="chart-box"><canvas id="c-bal-${bid}"></canvas></div></div><div id="p-mat-${bid}" class="dfp-panel"><div class="matrix-scroll"><table id="t-mat-${bid}" class="matrix-table"></table></div></div></div>
-                <div class="dfp-sidebar"><label class="dash-label">Optimization</label><div class="dfp-toggle-group"><div class="dfp-toggle ${b.simSettings.mode === 'budget' ? 'active' : ''}" id="t-mode-b-${bid}" onclick="OS.setSimMode('${bid}','budget')">Fix Budget</div><div class="dfp-toggle ${b.simSettings.mode === 'time' ? 'active' : ''}" id="t-mode-t-${bid}" onclick="OS.setSimMode('${bid}','time')">Fix Date</div></div><label class="dash-label" id="l-val-${bid}">${b.simSettings.mode === 'budget' ? 'Monthly Budget ($)' : 'Target Payoff (Months)'}</label><input type="number" value="${b.simSettings.val}" id="i-val-${bid}" oninput="OS.debouncedSim('${bid}')" style="background:rgba(255,255,255,0.1); padding:10px; border-radius:6px; font-weight:bold;"><label class="dash-label">Strategy</label><select id="s-strat-${bid}" onchange="OS.runSimUpdate('${bid}')" style="background:rgba(255,255,255,0.1); color:white; border:none; padding:10px; width:100%; border-radius:6px; margin-bottom:10px;"><option value="avalanche" ${b.simSettings.strat === 'avalanche' ? 'selected' : ''}>Avalanche (High Interest)</option><option value="snowball" ${b.simSettings.strat === 'snowball' ? 'selected' : ''}>Snowball (Low Balance)</option></select><div class="stat-box"><span class="stat-val" id="st-mo-${bid}">0</span><span class="stat-lbl">Months Free</span></div><div class="stat-box"><span class="stat-val" style="color:var(--danger)" id="st-int-${bid}">$0</span><span class="stat-lbl">Total Interest</span></div><div class="stat-box"><span class="stat-val" style="color:var(--success)" id="st-date-${bid}">-</span><span class="stat-lbl">Debt Free Date</span></div><div style="flex:1"></div><button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" onclick="OS.applySim('${bid}')">Commit to Plan</button></div></div></div>`;
+                <div class="dfp-wrapper">
+                    <div class="dfp-split">
+                        <div class="dfp-main">
+                            <div class="dfp-tabs">
+                                <button class="dfp-tab active" onclick="OS.switchSimTab('${bid}', 'vel')">Velocity Chart</button>
+                                <button class="dfp-tab" onclick="OS.switchSimTab('${bid}', 'bal')">Balance Chart</button>
+                                <button class="dfp-tab" onclick="OS.switchSimTab('${bid}', 'mat')">Data Table</button>
+                            </div>
+                            <div id="p-vel-${bid}" class="dfp-panel active"><div class="chart-box"><canvas id="c-vel-${bid}"></canvas></div></div>
+                            <div id="p-bal-${bid}" class="dfp-panel"><div class="chart-box"><canvas id="c-bal-${bid}"></canvas></div></div>
+                            <div id="p-mat-${bid}" class="dfp-panel"><div class="matrix-scroll"><table id="t-mat-${bid}" class="matrix-table"></table></div></div>
+                        </div>
+                        <div class="dfp-sidebar">
+                            <label class="dash-label">Optimization Goal</label>
+                            <div class="dfp-toggle-group">
+                                <div class="dfp-toggle ${b.simSettings.mode === 'budget' ? 'active' : ''}" id="t-mode-b-${bid}" onclick="OS.setSimMode('${bid}','budget')">Fix Budget</div>
+                                <div class="dfp-toggle ${b.simSettings.mode === 'time' ? 'active' : ''}" id="t-mode-t-${bid}" onclick="OS.setSimMode('${bid}','time')">Fix Date</div>
+                            </div>
+                            <label class="dash-label" id="l-val-${bid}">${b.simSettings.mode === 'budget' ? 'Monthly Budget ($)' : 'Target Payoff (Months)'}</label>
+                            <input type="number" value="${b.simSettings.val}" id="i-val-${bid}" oninput="OS.debouncedSim('${bid}')" style="background:rgba(255,255,255,0.1); padding:10px; border-radius:6px; font-weight:bold;">
+                            <label class="dash-label">Strategy</label>
+                            <select id="s-strat-${bid}" onchange="OS.runSimUpdate('${bid}')" style="background:rgba(255,255,255,0.1); color:white; border:none; padding:10px; width:100%; border-radius:6px; margin-bottom:10px;">
+                                <option value="avalanche" ${b.simSettings.strat === 'avalanche' ? 'selected' : ''}>Avalanche (High Interest)</option>
+                                <option value="snowball" ${b.simSettings.strat === 'snowball' ? 'selected' : ''}>Snowball (Low Balance)</option>
+                            </select>
+                            <div class="stat-box"><span class="stat-val" id="st-mo-${bid}">0</span><span class="stat-lbl">Months Free</span></div>
+                            <div class="stat-box"><span class="stat-val" style="color:var(--danger)" id="st-int-${bid}">$0</span><span class="stat-lbl">Total Interest</span></div>
+                            <div class="stat-box"><span class="stat-val" style="color:var(--success)" id="st-date-${bid}">-</span><span class="stat-lbl">Debt Free Date</span></div>
+                            <div style="flex:1"></div>
+                            <button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" onclick="OS.applySim('${bid}')">Commit to Plan</button>
+                        </div>
+                    </div>
+                </div>
+            `;
                 });
                 this.windows[id].refresh = () => OS.runSimUpdate(bid);
                 setTimeout(() => OS.runSimUpdate(bid), 100);
             },
             debouncedSim: Utils.debounce((bid) => OS.runSimUpdate(bid), 300),
             setSimMode(bid, mode) {
-                const b = Store.data.buckets.find(x => x.id === bid); b.simSettings.mode = mode;
+                const b = Store.data.buckets.find(x => x.id === bid);
+                b.simSettings.mode = mode;
                 document.getElementById(`t-mode-b-${bid}`).className = mode === 'budget' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`t-mode-t-${bid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`l-val-${bid}`).innerText = mode === 'budget' ? 'Monthly Budget ($)' : 'Target Payoff (Months)';
@@ -1462,19 +1490,36 @@
             switchSimTab(bid, tab) {
                 ['vel', 'bal', 'mat'].forEach(t => { document.getElementById(`p-${t}-${bid}`).classList.remove('active'); });
                 document.querySelectorAll(`#win-batch-sim-${bid} .dfp-tab`).forEach(b => b.classList.remove('active'));
-                event.target.classList.add('active'); document.getElementById(`p-${tab}-${bid}`).classList.add('active');
+                event.target.classList.add('active');
+                document.getElementById(`p-${tab}-${bid}`).classList.add('active');
             },
             runSimUpdate(bid) {
                 const b = Store.data.buckets.find(x => x.id === bid);
                 const val = parseFloat(document.getElementById(`i-val-${bid}`).value) || 0;
                 const strat = document.getElementById(`s-strat-${bid}`).value;
                 b.simSettings.val = val; b.simSettings.strat = strat;
+
                 const debts = b.expenses.map(e => {
+                    // FIX: If plan is active, use ORIGINAL minimums for simulation base
+                    // OR if Aggressive mode is active, use the floor (minPayment)
                     let minPmt = parseFloat(e.amount) || 0;
-                    if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[e.id]) { minPmt = parseFloat(b.payoffPlan.originalState[e.id].amount) || 0; }
-                    return { id: e.id, name: e.name, balance: parseFloat(e.balance) || 0, rate: parseFloat(e.apr) || 0, min: minPmt };
+                    if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[e.id]) {
+                        minPmt = parseFloat(b.payoffPlan.originalState[e.id].amount) || 0;
+                    } else if (b.aggressive && e.minPayment !== undefined) {
+                        minPmt = parseFloat(e.minPayment) || 0;
+                    }
+                    return {
+                        id: e.id,
+                        name: e.name,
+                        balance: parseFloat(e.balance) || 0,
+                        rate: parseFloat(e.apr) || 0,
+                        min: minPmt
+                    };
                 }).filter(d => d.balance > 0);
-                let budget = val; if (b.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, strat);
+
+                let budget = val;
+                if (b.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, strat);
+
                 const res = DFPEngine.run(debts, budget, strat);
                 b.simSettings.lastRes = res;
 
@@ -1484,12 +1529,20 @@
                 document.getElementById(`st-date-${bid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
 
                 let h = '<thead><tr><th>Mo</th>'; debts.forEach(d => h += `<th>${d.name}</th>`); h += '</tr></thead><tbody>';
+
                 let activeIdx = -1;
-                if (b.payoffPlan && b.payoffPlan.active) { activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date()); }
+                if (b.payoffPlan && b.payoffPlan.active) {
+                    activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date());
+                }
+
                 res.matrix.slice(0, 60).forEach((r, i) => {
                     let rowClass = i === activeIdx ? 'matrix-row-current' : '';
                     h += `<tr class="${rowClass}"><td>${r.month}</td>`;
-                    debts.forEach(d => { const v = r.pays[d.id] || 0; const cls = (v > d.min + 1) ? 'val-rollover' : (v === 0 ? 'val-zero' : ''); h += `<td class="${cls}">${v === 0 ? '-' : Math.round(v)}</td>`; });
+                    debts.forEach(d => {
+                        const v = r.pays[d.id] || 0;
+                        const cls = (v > d.min + 1) ? 'val-rollover' : (v === 0 ? 'val-zero' : '');
+                        h += `<td class="${cls}">${v === 0 ? '-' : Math.round(v)}</td>`;
+                    });
                     h += '</tr>';
                 });
                 document.getElementById(`t-mat-${bid}`).innerHTML = h + '</tbody>';
@@ -1505,56 +1558,142 @@
                 }, { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } });
             },
             applySim(bid) {
-                const b = Store.data.buckets.find(x => x.id === bid); if (!b.simSettings || !b.simSettings.lastRes) return;
+                const b = Store.data.buckets.find(x => x.id === bid);
+                if (!b.simSettings || !b.simSettings.lastRes) return;
+
                 const res = b.simSettings.lastRes;
+
+                // SNAPSHOT CURRENT STATE
                 let originalState = b.payoffPlan && b.payoffPlan.originalState ? b.payoffPlan.originalState : {};
-                if (Object.keys(originalState).length === 0) { b.expenses.forEach(e => { originalState[e.id] = { amount: e.amount, locked: e.locked }; }); }
-                b.payoffPlan = { active: true, startDate: new Date().toISOString(), matrix: res.matrix, totalBudget: res.actualBudget, originalState: originalState, settings: { ...b.simSettings } };
-                Store.checkPlans(); Store.save(); this.closeWindow(`batch-sim-${bid}`);
+
+                if (Object.keys(originalState).length === 0) {
+                    b.expenses.forEach(e => {
+                        // If Aggressive, original is minPayment, otherwise amount
+                        let amt = b.aggressive ? (e.minPayment || e.amount) : e.amount;
+                        originalState[e.id] = { amount: amt, locked: e.locked };
+                    });
+                }
+
+                // SAVE PLAN
+                b.payoffPlan = {
+                    active: true,
+                    startDate: new Date().toISOString(),
+                    matrix: res.matrix,
+                    totalBudget: res.actualBudget,
+                    originalState: originalState,
+                    settings: { ...b.simSettings }
+                };
+
+                Store.checkPlans(); // Run the update logic immediately
+                Store.save();
+                this.closeWindow(`batch-sim-${bid}`);
             },
 
-            /* --- INDIVIDUAL SIM --- */
+            /* --- INDIVIDUAL ITEM SIMULATOR --- */
             openItemSim(bid, iid) {
-                const id = `item-sim-${iid}`; if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
-                const b = Store.data.buckets.find(x => x.id === bid); const item = b.expenses.find(x => x.id === iid);
+                const id = `item-sim-${iid}`;
+                if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
+
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+
+                // FIX: Use current payment amount (or 50 if 0)
                 const defVal = parseFloat(item.amount) || 50;
                 item.simSettings = { mode: 'budget', val: defVal };
+
                 this.createWindow(id, `Single Payoff: ${item.name}`, 'rocket', '#f59e0b', () => {
-                    return `<div class="dfp-wrapper"><div class="dfp-split"><div class="dfp-main"><div class="dfp-tabs"><button class="dfp-tab active">Balance Chart</button></div><div class="dfp-panel active"><div class="chart-box"><canvas id="c-ibal-${iid}"></canvas></div></div></div><div class="dfp-sidebar"><label class="dash-label">Optimization</label><div class="dfp-toggle-group"><div class="dfp-toggle active" id="t-imode-b-${iid}" onclick="OS.setItemSimMode('${bid}',${iid},'budget')">Fix Budget</div><div class="dfp-toggle" id="t-imode-t-${iid}" onclick="OS.setItemSimMode('${bid}',${iid},'time')">Fix Date</div></div><label class="dash-label" id="l-ival-${iid}">Monthly Payment ($)</label><input type="number" value="${item.simSettings.val}" id="i-ival-${iid}" oninput="OS.debouncedItemSim('${bid}',${iid})" style="background:rgba(255,255,255,0.1); padding:10px; border-radius:6px; font-weight:bold;"><div class="stat-box"><span class="stat-val" id="ist-mo-${iid}">0</span><span class="stat-lbl">Months Free</span></div><div class="stat-box"><span class="stat-val" style="color:var(--danger)" id="ist-int-${iid}">$0</span><span class="stat-lbl">Total Interest</span></div><div class="stat-box"><span class="stat-val" style="color:var(--success)" id="ist-date-${iid}">-</span><span class="stat-lbl">Free Date</span></div><div style="flex:1"></div><button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" onclick="OS.applyItemSim('${bid}',${iid})">Apply Payment</button></div></div></div>`;
+                    return `
+                <div class="dfp-wrapper">
+                    <div class="dfp-split">
+                        <div class="dfp-main">
+                            <div class="dfp-tabs"><button class="dfp-tab active">Balance Chart</button></div>
+                            <div class="dfp-panel active"><div class="chart-box"><canvas id="c-ibal-${iid}"></canvas></div></div>
+                        </div>
+                        <div class="dfp-sidebar">
+                            <label class="dash-label">Optimization Goal</label>
+                            <div class="dfp-toggle-group">
+                                <div class="dfp-toggle active" id="t-imode-b-${iid}" onclick="OS.setItemSimMode('${bid}',${iid},'budget')">Fix Budget</div>
+                                <div class="dfp-toggle" id="t-imode-t-${iid}" onclick="OS.setItemSimMode('${bid}',${iid},'time')">Fix Date</div>
+                            </div>
+                            <label class="dash-label" id="l-ival-${iid}">Monthly Payment ($)</label>
+                            <input type="number" value="${item.simSettings.val}" id="i-ival-${iid}" oninput="OS.debouncedItemSim('${bid}',${iid})" style="background:rgba(255,255,255,0.1); padding:10px; border-radius:6px; font-weight:bold;">
+                            
+                            <div class="stat-box"><span class="stat-val" id="ist-mo-${iid}">0</span><span class="stat-lbl">Months Free</span></div>
+                            <div class="stat-box"><span class="stat-val" style="color:var(--danger)" id="ist-int-${iid}">$0</span><span class="stat-lbl">Total Interest</span></div>
+                            <div class="stat-box"><span class="stat-val" style="color:var(--success)" id="ist-date-${iid}">-</span><span class="stat-lbl">Free Date</span></div>
+                            <div style="flex:1"></div>
+                            <button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" onclick="OS.applyItemSim('${bid}',${iid})">Apply Payment</button>
+                        </div>
+                    </div>
+                </div>
+            `;
                 });
                 this.windows[id].refresh = () => OS.runItemSimUpdate(bid, iid);
                 setTimeout(() => OS.runItemSimUpdate(bid, iid), 100);
             },
             debouncedItemSim: Utils.debounce((bid, iid) => OS.runItemSimUpdate(bid, iid), 300),
+
             setItemSimMode(bid, iid, mode) {
-                const b = Store.data.buckets.find(x => x.id === bid); const item = b.expenses.find(x => x.id === iid); item.simSettings.mode = mode;
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+                item.simSettings.mode = mode;
+
                 document.getElementById(`t-imode-b-${iid}`).className = mode === 'budget' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`t-imode-t-${iid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`l-ival-${iid}`).innerText = mode === 'budget' ? 'Monthly Payment ($)' : 'Target Payoff (Months)';
-                if (mode === 'budget') document.getElementById(`i-ival-${iid}`).value = Math.max(parseFloat(item.amount) || 0, 50); else document.getElementById(`i-ival-${iid}`).value = 12;
+
+                // FIX: Use current amount for consistency when toggling back
+                if (mode === 'budget') document.getElementById(`i-ival-${iid}`).value = parseFloat(item.amount) || 50;
+                else document.getElementById(`i-ival-${iid}`).value = 12;
+
                 OS.runItemSimUpdate(bid, iid);
             },
+
             runItemSimUpdate(bid, iid) {
-                const b = Store.data.buckets.find(x => x.id === bid); const item = b.expenses.find(x => x.id === iid);
-                const val = parseFloat(document.getElementById(`i-ival-${iid}`).value) || 0; item.simSettings.val = val;
-                const debts = [{ id: item.id, name: item.name, balance: parseFloat(item.balance) || 0, rate: parseFloat(item.apr) || 0, min: 0 }];
-                let budget = val; if (item.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, 'avalanche');
-                const res = DFPEngine.run(debts, budget, 'avalanche'); item.simSettings.lastRes = res;
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+                const val = parseFloat(document.getElementById(`i-ival-${iid}`).value) || 0;
+                item.simSettings.val = val;
+
+                // Use original minimum for calculation if available
+                let minPmt = 0;
+                if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[item.id]) {
+                    minPmt = parseFloat(b.payoffPlan.originalState[item.id].amount) || 0;
+                } else if (b.aggressive && item.minPayment !== undefined) {
+                    minPmt = parseFloat(item.minPayment) || 0;
+                }
+
+                const debts = [{ id: item.id, name: item.name, balance: parseFloat(item.balance) || 0, rate: parseFloat(item.apr) || 0, min: minPmt }];
+                let budget = val;
+                if (item.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, 'avalanche');
+
+                const res = DFPEngine.run(debts, budget, 'avalanche');
+                item.simSettings.lastRes = res;
+
                 document.getElementById(`ist-mo-${iid}`).innerText = res.months;
                 document.getElementById(`ist-int-${iid}`).innerText = Utils.fmt(res.totalInterest);
                 const d = new Date(); d.setMonth(d.getMonth() + res.months);
                 document.getElementById(`ist-date-${iid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
+
                 ChartManager.render(`c-ibal-${iid}`, 'line', {
                     labels: res.history.map((_, i) => 'Mo ' + i),
                     datasets: [{ label: item.name, data: res.history.map(h => h[item.id]), borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, pointRadius: 0 }]
                 }, { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } });
             },
+
             applyItemSim(bid, iid) {
-                const b = Store.data.buckets.find(x => x.id === bid); const item = b.expenses.find(x => x.id === iid);
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
                 if (!item.simSettings || !item.simSettings.lastRes) return;
-                const res = item.simSettings.lastRes; item.amount = res.actualBudget; item.locked = true; Store.save(); this.closeWindow(`item-sim-${iid}`);
+
+                const res = item.simSettings.lastRes;
+                item.amount = res.actualBudget; // The budget used for the single item IS the payment amount
+                item.locked = true;
+                Store.save();
+                this.closeWindow(`item-sim-${iid}`);
             },
 
+            /* --- ANALYTICS & SETTINGS --- */
             openAnalytics() { const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); this.createWindow(id, 'Analytics', 'pie', '#fbbf24', () => `<div class="chart-container" style="height:50%"><canvas id="chart-flow"></canvas></div><div class="chart-container" style="height:50%"><canvas id="chart-buckets"></canvas></div>`); this.windows[id].refresh = () => OS.renderCharts(); setTimeout(() => this.renderCharts(), 50); },
             openSettings() { const id = 'settings'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); this.createWindow(id, 'Wallet', 'wallet', '#cbd5e1', () => `<h4 style="margin:0 0 10px 0; opacity:0.7;">Income Streams</h4>${Store.data.incomes.map((inc, i) => `<div style="display:flex; gap:10px; margin-bottom:8px;"><input type="number" value="${inc}" style="background:rgba(255,255,255,0.05); padding:8px;" onchange="Store.data.incomes[${i}]=this.value; Store.save();"><button class="btn-icon" style="color:var(--danger)" onclick="Store.data.incomes.splice(${i},1); Store.save();">${icon('trash')}</button></div>`).join('')}<button class="btn-action" onclick="Store.data.incomes.push(0); Store.save();">+ Add Source</button><div style="margin-top:20px; display:flex; gap:10px;"><button class="btn-action" onclick="Store.exportData()">Export</button><button class="btn-action" onclick="document.getElementById('imp-file').click()">Import</button><input type="file" id="imp-file" style="display:none" onchange="Store.importData(this)"></div><button class="btn-action" style="color:var(--danger); border-color:rgba(248,113,113,0.3); margin-top:10px;" onclick="if(confirm('Reset?')){localStorage.clear(); location.reload();}">Factory Reset</button>`); },
             createBucketPrompt() { const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); const icons = ['folder', 'home', 'car', 'food', 'bolt', 'mobile', 'heart', 'game', 'plane', 'cart', 'shirt', 'grad', 'pig', 'chart', 'gift', 'baby', 'paw', 'card']; const grid = icons.map(ic => `<div class="icon-option ${ic === 'folder' ? 'selected' : ''}" onclick="OS.selectIcon(this,'${ic}','${id}')">${icon(ic)}</div>`).join(''); this.createWindow(id, 'New Project', 'plus', '#fff', () => `<input type="hidden" id="nb-type" value="expense"><input type="hidden" id="nb-icon-${id}" value="folder"><div class="type-selector"><div class="type-card selected" onclick="OS.selectType(this,'expense')">${icon('file')}<div>Expense</div></div><div class="type-card" onclick="OS.selectType(this,'debt')">${icon('card')}<div>Debt</div></div><div class="type-card" onclick="OS.selectType(this,'savings')">${icon('pig')}<div>Savings</div></div></div><label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(255,255,255,0.05); padding:8px; margin-bottom:10px;"><label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${grid}</div><label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;"><button class="btn-action" onclick="const type=document.getElementById('nb-type').value; const icon=document.getElementById('nb-icon-${id}').value; const newId=Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>`); },
