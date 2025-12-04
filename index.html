@@ -4,8 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="BudgetOS v61: Active Plan Review">
     <meta name="theme-color" content="#0f172a">
-    <title>BudgetOS v57: Revert Plans</title>
+    <title>BudgetOS v61: Active Plan</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -42,7 +43,19 @@
             background: var(--bg-dark);
         }
 
-        /* Hardware Acceleration Hints */
+        /* --- DRAG FIX --- */
+        body.is-dragging * {
+            pointer-events: none !important;
+            cursor: grabbing !important;
+        }
+
+        body.is-dragging .window {
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            transform: scale(1.01);
+            transition: transform 0.1s;
+        }
+
+        /* Hardware Acceleration */
         .window,
         .dock-icon,
         #desktop {
@@ -167,7 +180,6 @@
             min-width: 650px;
             min-height: 300px;
             contain: content;
-            /* Performance optimization */
         }
 
         @keyframes winOpen {
@@ -878,7 +890,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BudgetOS v57
+            BudgetOS v61
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -1224,7 +1236,25 @@
             moveItem(bid, iid, dir) { const b = this.data.buckets.find(x => x.id === bid); const idx = b.expenses.findIndex(x => x.id === iid); if ((dir === -1 && idx > 0) || (dir === 1 && idx < b.expenses.length - 1)) { [b.expenses[idx], b.expenses[idx + dir]] = [b.expenses[idx + dir], b.expenses[idx]]; this.save(); } },
             updateWindowLayout(id, x, y, w, h) { if (!this.data.layout[id]) this.data.layout[id] = {}; if (x !== null) this.data.layout[id].x = x; if (y !== null) this.data.layout[id].y = y; if (w !== null) this.data.layout[id].w = w; if (h !== null) this.data.layout[id].h = h; this.save(); },
             exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'budget_os.json'; a.click(); },
-            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); }
+            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); },
+
+            stopPlan(bid) {
+                const b = this.data.buckets.find(x => x.id === bid);
+                if (b && b.payoffPlan) {
+                    // Restore original amounts
+                    if (b.payoffPlan.originalState) {
+                        b.expenses.forEach(e => {
+                            if (b.payoffPlan.originalState[e.id]) {
+                                const orig = b.payoffPlan.originalState[e.id];
+                                e.amount = orig.amount;
+                                e.locked = orig.locked;
+                            }
+                        });
+                    }
+                    delete b.payoffPlan;
+                    this.save();
+                }
+            }
         };
 
         /* --- OS & WINDOW MANAGER --- */
@@ -1270,7 +1300,8 @@
                     if (bucket.type === 'debt') {
                         if (bucket.payoffPlan && bucket.payoffPlan.active) {
                             const mIdx = bucket.payoffPlan.currentMonthIdx || 0;
-                            planBadge = `<div style="font-size:0.75rem; background:rgba(74, 222, 128, 0.2); color:#4ade80; padding:2px 8px; border-radius:4px; font-weight:bold;">Plan Month: ${mIdx + 1}</div>`;
+                            const totalMos = bucket.payoffPlan.matrix ? bucket.payoffPlan.matrix.length : '?';
+                            planBadge = `<div onclick="OS.openBatchSim('${id}')" style="cursor:pointer; font-size:0.75rem; background:rgba(74, 222, 128, 0.2); color:#4ade80; padding:2px 8px; border-radius:4px; font-weight:bold;" title="View Plan Progress">Plan Month: ${mIdx + 1} of ${totalMos}</div>`;
                             footer = `<button class="btn-action" style="background:rgba(248, 113, 113, 0.2); color:#fca5a5; margin-bottom:5px;" onclick="Store.stopPlan('${id}')">Stop Plan</button>`;
                         } else {
                             footer = `<button class="btn-action" style="background:var(--warning); color:#000; margin-bottom:5px;" onclick="OS.openBatchSim('${id}')">${icon('chess')} Payoff Simulator</button>`;
@@ -1330,9 +1361,15 @@
                 if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
 
                 const b = Store.data.buckets.find(x => x.id === bid);
-                if (!b.simSettings) b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
-                const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
-                if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1);
+
+                // Restore settings from active plan if available, else defaults
+                if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
+                    b.simSettings = { ...b.payoffPlan.settings };
+                } else if (!b.simSettings) {
+                    b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
+                    const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+                    if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1); //change (minPmt) to (minPmt * 1.1) if you want to nudge and pay 110% to help intice payoff
+                }
 
                 this.createWindow(id, 'Payoff Simulator', 'chess', '#f59e0b', () => {
                     return `
@@ -1413,7 +1450,6 @@
 
                 let h = '<thead><tr><th>Mo</th>'; debts.forEach(d => h += `<th>${d.name}</th>`); h += '</tr></thead><tbody>';
 
-                // Calculate current active month relative to plan start if it exists
                 let activeIdx = -1;
                 if (b.payoffPlan && b.payoffPlan.active) {
                     activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date());
@@ -1459,7 +1495,8 @@
                     startDate: new Date().toISOString(),
                     matrix: res.matrix,
                     totalBudget: res.actualBudget,
-                    originalState: originalState
+                    originalState: originalState,
+                    settings: { ...b.simSettings } // Save settings for future review
                 };
 
                 Store.checkPlans(); // Run the update logic immediately
@@ -1562,6 +1599,7 @@
                 this.closeWindow(`item-sim-${iid}`);
             },
 
+            /* --- ANALYTICS & SETTINGS --- */
             openAnalytics() { const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); this.createWindow(id, 'Analytics', 'pie', '#fbbf24', () => `<div class="chart-container" style="height:50%"><canvas id="chart-flow"></canvas></div><div class="chart-container" style="height:50%"><canvas id="chart-buckets"></canvas></div>`); this.windows[id].refresh = () => OS.renderCharts(); setTimeout(() => this.renderCharts(), 50); },
             openSettings() { const id = 'settings'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); this.createWindow(id, 'Wallet', 'wallet', '#cbd5e1', () => `<h4 style="margin:0 0 10px 0; opacity:0.7;">Income Streams</h4>${Store.data.incomes.map((inc, i) => `<div style="display:flex; gap:10px; margin-bottom:8px;"><input type="number" value="${inc}" style="background:rgba(255,255,255,0.05); padding:8px;" onchange="Store.data.incomes[${i}]=this.value; Store.save();"><button class="btn-icon" style="color:var(--danger)" onclick="Store.data.incomes.splice(${i},1); Store.save();">${icon('trash')}</button></div>`).join('')}<button class="btn-action" onclick="Store.data.incomes.push(0); Store.save();">+ Add Source</button><div style="margin-top:20px; display:flex; gap:10px;"><button class="btn-action" onclick="Store.exportData()">Export</button><button class="btn-action" onclick="document.getElementById('imp-file').click()">Import</button><input type="file" id="imp-file" style="display:none" onchange="Store.importData(this)"></div><button class="btn-action" style="color:var(--danger); border-color:rgba(248,113,113,0.3); margin-top:10px;" onclick="if(confirm('Reset?')){localStorage.clear(); location.reload();}">Factory Reset</button>`); },
             createBucketPrompt() { const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); const icons = ['folder', 'home', 'car', 'food', 'bolt', 'mobile', 'heart', 'game', 'plane', 'cart', 'shirt', 'grad', 'pig', 'chart', 'gift', 'baby', 'paw', 'card']; const grid = icons.map(ic => `<div class="icon-option ${ic === 'folder' ? 'selected' : ''}" onclick="OS.selectIcon(this,'${ic}','${id}')">${icon(ic)}</div>`).join(''); this.createWindow(id, 'New Project', 'plus', '#fff', () => `<input type="hidden" id="nb-type" value="expense"><input type="hidden" id="nb-icon-${id}" value="folder"><div class="type-selector"><div class="type-card selected" onclick="OS.selectType(this,'expense')">${icon('file')}<div>Expense</div></div><div class="type-card" onclick="OS.selectType(this,'debt')">${icon('card')}<div>Debt</div></div><div class="type-card" onclick="OS.selectType(this,'savings')">${icon('pig')}<div>Savings</div></div></div><label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(255,255,255,0.05); padding:8px; margin-bottom:10px;"><label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${grid}</div><label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;"><button class="btn-action" onclick="const type=document.getElementById('nb-type').value; const icon=document.getElementById('nb-icon-${id}').value; const newId=Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>`); },
@@ -1579,15 +1617,22 @@
                         let fixed = 0; let flow = 0; b.expenses.forEach(e => { if (e.locked) fixed += Store.getMonthly(e); else flow += parseFloat(e.amount) || 0; });
                         dataFixed.push(fixed); dataFlow.push(flow);
                     });
-                    ChartManager.render('chart-buckets', 'bar', { labels: labels, datasets: [{ label: 'Fixed', data: dataFixed, backgroundColor: '#f87171', borderRadius: 4, stack: '0' }, { label: 'Flow', data: dataFlow, backgroundColor: '#38bdf8', borderRadius: 4, stack: '0' }] }, { responsive: true, maintainAspectRatio: false, scales: { y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { stacked: true, grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => { let total = 0; c.chart.data.datasets.forEach(d => total += d.data[c.dataIndex]); const pct = total > 0 ? Math.round((c.raw / total) * 100) : 0; return `${c.dataset.label}: $${c.raw} (${pct}%)`; } } } } });
+                    ChartManager.render('chart-buckets', 'bar', { labels: labels, datasets: [{ label: 'Fixed', data: dataFixed, backgroundColor: '#f87171', borderRadius: 4, stack: '0' }, { label: 'Flow', data: dataFlow, backgroundColor: '#38bdf8', borderRadius: 4, stack: '0' }] }, {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: { y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }, x: { stacked: true, grid: { display: false }, ticks: { color: '#94a3b8' } } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => { let total = 0; c.chart.data.datasets.forEach(d => total += d.data[c.dataIndex]); const pct = total > 0 ? Math.round((c.raw / total) * 100) : 0; return `${c.dataset.label}: $${c.raw} (${pct}%)`; } } } }
+                    });
                 }
             },
 
             createWindow(id, title, iconn, color, gen) {
                 this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex;
                 const layout = Store.data.layout[id];
-                if (layout) { w.style.left = layout.x + 'px'; w.style.top = layout.y + 'px'; w.style.width = layout.w + 'px'; w.style.height = layout.h + 'px'; }
-                else { w.style.left = (window.innerWidth / 2 - 340 + Math.random() * 40) + 'px'; w.style.top = (window.innerHeight / 2 - 200 + Math.random() * 40) + 'px'; }
+                let top = layout ? layout.y : (window.innerHeight / 2 - 200 + Math.random() * 40);
+                if (top < 50) top = 50;
+
+                if (layout) { w.style.left = layout.x + 'px'; w.style.top = top + 'px'; w.style.width = layout.w + 'px'; w.style.height = layout.h + 'px'; }
+                else { w.style.left = (window.innerWidth / 2 - 340 + Math.random() * 40) + 'px'; w.style.top = top + 'px'; }
                 w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title" style="color:${color}">${icon(iconn)} ${title}</div><div class="win-controls"><button class="win-btn" onclick="OS.minimize('${id}')">_</button></div></div><div class="win-body" id="body-${id}"></div><div class="resize-handle" onmousedown="OS.startResize(event,'${id}')"></div>`;
                 w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock();
             },
@@ -1598,8 +1643,19 @@
             bringToFront(id) { const w = document.getElementById(`win-${id}`); if (w) { w.style.display = 'flex'; w.style.zIndex = ++this.zIndex; document.querySelectorAll('.window').forEach(x => x.classList.remove('active')); w.classList.add('active'); if (this.windows[id] && this.windows[id].refresh) setTimeout(() => this.windows[id].refresh(), 50); } },
 
             drag: { active: false, el: null, offX: 0, offY: 0, mode: null },
-            startDrag(e, id) { const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX - el.offsetLeft, offY: e.clientY - el.offsetTop, mode: 'move' }; this.bringToFront(id); },
-            startResize(e, id) { e.stopPropagation(); const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX, offY: e.clientY, w: el.offsetWidth, h: el.offsetHeight, mode: 'size' }; this.bringToFront(id); },
+            startDrag(e, id) {
+                if (e.target.tagName.toLowerCase() === 'button' || e.target.closest('.win-btn')) return;
+                const el = document.getElementById(`win-${id}`);
+                this.drag = { active: true, el: el, offX: e.clientX - el.offsetLeft, offY: e.clientY - el.offsetTop, mode: 'move' };
+                document.body.classList.add('is-dragging');
+                this.bringToFront(id);
+            },
+            startResize(e, id) {
+                e.stopPropagation(); const el = document.getElementById(`win-${id}`);
+                this.drag = { active: true, el: el, offX: e.clientX, offY: e.clientY, w: el.offsetWidth, h: el.offsetHeight, mode: 'size' };
+                document.body.classList.add('is-dragging');
+                this.bringToFront(id);
+            },
             onDrag(e) {
                 if (!this.drag.active) return;
                 e.preventDefault(); const d = this.drag;
@@ -1613,6 +1669,7 @@
                     if (this.windows[id] && this.windows[id].refresh) this.windows[id].refresh();
                 }
                 this.drag.active = false;
+                document.body.classList.remove('is-dragging');
             }
         };
 
