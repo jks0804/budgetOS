@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="BudgetOS v61: Active Plan Review">
+    <meta name="description" content="BudgetOS v62: Simulator Sync Fix">
     <meta name="theme-color" content="#0f172a">
-    <title>BudgetOS v61: Active Plan</title>
+    <title>BudgetOS v62: Production</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -890,7 +890,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BudgetOS v61
+            BudgetOS v62
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -1278,8 +1278,12 @@
             toggleWindow(id) {
                 const win = document.getElementById(`win-${id}`);
                 if (win) {
-                    if (win.style.display === 'none') { win.style.display = 'flex'; this.bringToFront(id); }
-                    else { if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; } else { this.bringToFront(id); } }
+                    if (win.style.display === 'none') {
+                        win.style.display = 'flex';
+                        this.bringToFront(id);
+                    } else {
+                        if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; } else { this.bringToFront(id); }
+                    }
                     this.renderDock();
                 } else { if (id === 'analytics') this.openAnalytics(); else if (id === 'settings') this.openSettings(); else this.openBucketWindow(id); }
             },
@@ -1368,7 +1372,7 @@
                 } else if (!b.simSettings) {
                     b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
                     const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
-                    if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1); //change (minPmt) to (minPmt * 1.1) if you want to nudge and pay 110% to help intice payoff
+                    if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1);
                 }
 
                 this.createWindow(id, 'Payoff Simulator', 'chess', '#f59e0b', () => {
@@ -1512,8 +1516,8 @@
                 const b = Store.data.buckets.find(x => x.id === bid);
                 const item = b.expenses.find(x => x.id === iid);
 
-                // Default to current amount or slightly higher
-                const defVal = Math.max(Math.ceil((parseFloat(item.amount) || 0) * 1.1), 50);
+                // FIX: Use current payment amount (or 50 if 0)
+                const defVal = parseFloat(item.amount) || 50;
                 item.simSettings = { mode: 'budget', val: defVal };
 
                 this.createWindow(id, `Single Payoff: ${item.name}`, 'rocket', '#f59e0b', () => {
@@ -1557,7 +1561,8 @@
                 document.getElementById(`t-imode-t-${iid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
                 document.getElementById(`l-ival-${iid}`).innerText = mode === 'budget' ? 'Monthly Payment ($)' : 'Target Payoff (Months)';
 
-                if (mode === 'budget') document.getElementById(`i-ival-${iid}`).value = Math.max(parseFloat(item.amount) || 0, 50);
+                // FIX: Use current amount for consistency when toggling back
+                if (mode === 'budget') document.getElementById(`i-ival-${iid}`).value = parseFloat(item.amount) || 50;
                 else document.getElementById(`i-ival-${iid}`).value = 12;
 
                 OS.runItemSimUpdate(bid, iid);
