@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="BudgetOS v66: Aggressive Timeline">
+    <meta name="description" content="BudgetOS v67: Plan Logic Patch">
     <meta name="theme-color" content="#0f172a">
-    <title>BudgetOS v66: Production</title>
+    <title>BudgetOS v67: Production</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -918,7 +918,7 @@
                 <path
                     d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
             </svg>
-            BudgetOS v66
+            BudgetOS v67
         </div>
         <div class="metrics-group">
             <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
@@ -1182,8 +1182,7 @@
                         });
                     }
                     delete b.payoffPlan;
-                    if (b.aggressive) this.toggleAggressive(bid); // Reset Aggressive if active
-                    else this.save();
+                    this.save();
                 }
             },
 
@@ -1192,13 +1191,17 @@
                 if (b) {
                     b.aggressive = !b.aggressive;
                     if (b.aggressive) {
-                        // Snapshot current amounts as the "Floor"
+                        // Snapshot current amounts as the floor
                         b.expenses.forEach(e => { e.minPayment = parseFloat(e.amount) || 0; });
                     } else {
-                        // Reset to floor
-                        b.expenses.forEach(e => {
-                            if (e.minPayment !== undefined) { e.amount = e.minPayment; }
-                        });
+                        // FIX: If plan is active, restore plan amount, otherwise restore minPayment
+                        if (b.payoffPlan && b.payoffPlan.active) {
+                            this.checkPlans();
+                        } else {
+                            b.expenses.forEach(e => {
+                                if (e.minPayment !== undefined) { e.amount = e.minPayment; }
+                            });
+                        }
                     }
                     this.save();
                 }
@@ -1464,20 +1467,10 @@
 
                 const b = Store.data.buckets.find(x => x.id === bid);
 
-                // NEW: If Aggressive, prioritize the CURRENT amount as the budget default
-                let defaultVal = 1000;
-                const currentTotal = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
-
-                if (b.aggressive) {
-                    defaultVal = Math.ceil(currentTotal);
-                    b.simSettings = { mode: 'budget', val: defaultVal, strat: 'avalanche' };
-                }
-                // If Plan Active, use plan settings, UNLESS Aggressive is on (Aggressive overrides plan display)
-                else if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
+                // Restore settings from active plan if available, else defaults
+                if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
                     b.simSettings = { ...b.payoffPlan.settings };
-                }
-                // Default fallback
-                else if (!b.simSettings) {
+                } else if (!b.simSettings) {
                     b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
                     const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
                     if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1);
@@ -1611,7 +1604,7 @@
 
                 const res = b.simSettings.lastRes;
 
-                // SNAPSHOT CURRENT STATE (Only if not already snapped)
+                // SNAPSHOT CURRENT STATE
                 let originalState = b.payoffPlan && b.payoffPlan.originalState ? b.payoffPlan.originalState : {};
 
                 if (Object.keys(originalState).length === 0) {
