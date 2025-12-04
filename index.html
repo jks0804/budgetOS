@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="BudgetOS v67: Plan Logic Patch">
+    <meta name="description" content="BudgetOS v67: Aggressive Sim Patch">
     <meta name="theme-color" content="#0f172a">
     <title>BudgetOS v67: Production</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -842,6 +842,14 @@
             color: rgba(255, 255, 255, 0.1);
         }
 
+        .pay-extra {
+            color: var(--success);
+            font-size: 0.75rem;
+            margin-left: 4px;
+            opacity: 0.8;
+            font-weight: 400;
+        }
+
         /* --- ICONS & WIZARD --- */
         svg.icon {
             width: 1em;
@@ -962,7 +970,15 @@
             fmt: (n) => Utils.currencyFmt.format(n),
             sanitize: (str) => { const d = document.createElement('div'); d.innerText = str; return d.innerHTML; },
             debounce: (func, wait) => { let timeout; return (...args) => { clearTimeout(timeout); timeout = setTimeout(() => func.apply(this, args), wait); }; },
-            getMonthDiff: (d1, d2) => (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth())
+            getMonthDiff: (d1, d2) => (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth()),
+            lighten: (color, percent) => {
+                const num = parseInt(color.replace("#", ""), 16);
+                const amt = Math.round(2.55 * percent);
+                const R = (num >> 16) + amt;
+                const B = ((num >> 8) & 0x00ff) + amt;
+                const G = (num & 0x0000ff) + amt;
+                return "#" + (0x1000000 + (R < 255 ? (R < 1 ? 0 : R) : 255) * 0x10000 + (B < 255 ? (B < 1 ? 0 : B) : 255) * 0x100 + (G < 255 ? (G < 1 ? 0 : G) : 255)).toString(16).slice(1);
+            }
         };
 
         const ICONS = {
@@ -1096,8 +1112,6 @@
                         });
 
                         money -= moneyUsed;
-
-                        // If money was not fully used (because a debt was paid off), loop continues to re-distribute remaining cash
                         if (moneyUsed < 0.01 && money > 0) break; // Safety break
                     }
 
@@ -1467,13 +1481,14 @@
 
                 const b = Store.data.buckets.find(x => x.id === bid);
 
-                // Restore settings from active plan if available, else defaults
+                // Initialize simSettings
                 if (b.payoffPlan && b.payoffPlan.active && b.payoffPlan.settings) {
                     b.simSettings = { ...b.payoffPlan.settings };
                 } else if (!b.simSettings) {
-                    b.simSettings = { mode: 'budget', val: 1000, strat: 'avalanche' };
-                    const minPmt = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
-                    if (b.simSettings.mode === 'budget' && b.simSettings.val < minPmt) b.simSettings.val = Math.ceil(minPmt * 1.1);
+                    b.simSettings = { mode: 'budget', val: 0, strat: 'avalanche' };
+                    // INITIALIZE WITH CURRENT TOTAL (Including Aggressive Flow)
+                    const currentTotal = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+                    b.simSettings.val = Math.ceil(currentTotal);
                 }
 
                 this.createWindow(id, 'Payoff Simulator', 'chess', '#f59e0b', () => {
@@ -1541,62 +1556,125 @@
                 b.simSettings.val = val; b.simSettings.strat = strat;
 
                 const debts = b.expenses.map(e => {
-                    // FIX: If plan is active, use ORIGINAL minimums for simulation base
-                    // OR if Aggressive mode is active, use the floor (minPayment)
                     let minPmt = parseFloat(e.amount) || 0;
-                    if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[e.id]) {
-                        minPmt = parseFloat(b.payoffPlan.originalState[e.id].amount) || 0;
-                    } else if (b.aggressive && e.minPayment !== undefined) {
+                    // IF Aggressive, minPayment property exists (use that).
+                    // IF Standard, amount is the minimum (unless modified by flow, but we treat locked as min).
+                    if (b.aggressive && e.minPayment !== undefined) {
                         minPmt = parseFloat(e.minPayment) || 0;
+                    } else if (b.payoffPlan && b.payoffPlan.originalState && b.payoffPlan.originalState[e.id]) {
+                        minPmt = parseFloat(b.payoffPlan.originalState[e.id].amount) || 0;
                     }
-                    return {
-                        id: e.id,
-                        name: e.name,
-                        balance: parseFloat(e.balance) || 0,
-                        rate: parseFloat(e.apr) || 0,
-                        min: minPmt
-                    };
+                    return { id: e.id, name: e.name, balance: parseFloat(e.balance) || 0, rate: parseFloat(e.apr) || 0, min: minPmt };
                 }).filter(d => d.balance > 0);
 
+                const minTotal = debts.reduce((s, d) => s + d.min, 0);
+
+                /* --- RUN SIMULATION --- */
+                // Run Baseline (Min Payments) for Comparison Line
+                const resBaseline = DFPEngine.run(debts, minTotal, 'fixed', false);
+
+                // Run Actual Simulation (User Input)
                 let budget = val;
                 if (b.simSettings.mode === 'time') budget = DFPEngine.findBudget(debts, val, strat);
+                const resActual = DFPEngine.run(debts, budget, strat);
+                b.simSettings.lastRes = resActual;
 
-                const res = DFPEngine.run(debts, budget, strat);
-                b.simSettings.lastRes = res;
-
-                document.getElementById(`st-mo-${bid}`).innerText = res.months;
-                document.getElementById(`st-int-${bid}`).innerText = Utils.fmt(res.totalInterest);
-                const d = new Date(); d.setMonth(d.getMonth() + res.months);
+                /* --- UPDATE UI --- */
+                document.getElementById(`st-mo-${bid}`).innerText = resActual.months;
+                document.getElementById(`st-int-${bid}`).innerText = Utils.fmt(resActual.totalInterest);
+                const d = new Date(); d.setMonth(d.getMonth() + resActual.months);
                 document.getElementById(`st-date-${bid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
 
+                /* --- MATRIX --- */
                 let h = '<thead><tr><th>Mo</th>'; debts.forEach(d => h += `<th>${d.name}</th>`); h += '</tr></thead><tbody>';
-
                 let activeIdx = -1;
-                if (b.payoffPlan && b.payoffPlan.active) {
-                    activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date());
-                }
+                if (b.payoffPlan && b.payoffPlan.active) activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date());
 
-                res.matrix.slice(0, 60).forEach((r, i) => {
+                resActual.matrix.slice(0, 60).forEach((r, i) => {
                     let rowClass = i === activeIdx ? 'matrix-row-current' : '';
                     h += `<tr class="${rowClass}"><td>${r.month}</td>`;
                     debts.forEach(d => {
-                        const v = r.pays[d.id] || 0;
-                        const cls = (v > d.min + 1) ? 'val-rollover' : (v === 0 ? 'val-zero' : '');
-                        h += `<td class="${cls}">${v === 0 ? '-' : Math.round(v)}</td>`;
+                        const totalPay = r.pays[d.id] || 0;
+                        const basePay = Math.min(totalPay, d.min);
+                        const extraPay = Math.max(0, totalPay - d.min);
+
+                        let cellHtml = '-';
+                        if (totalPay > 0) {
+                            cellHtml = Math.round(basePay);
+                            if (extraPay > 1) cellHtml += `<span class="pay-extra">(+${Math.round(extraPay)})</span>`;
+                        }
+                        const cls = (extraPay > 1) ? 'val-rollover' : (totalPay === 0 ? 'val-zero' : '');
+                        h += `<td class="${cls}">${cellHtml}</td>`;
                     });
                     h += '</tr>';
                 });
                 document.getElementById(`t-mat-${bid}`).innerHTML = h + '</tbody>';
 
+                /* --- VELOCITY CHART (STACKED) --- */
+                // We need 2 datasets per debt: Base (Stack 0) and Extra (Stack 0)
+                const velDatasets = [];
+                debts.forEach((d, i) => {
+                    const baseColor = DF_COLORS[i % DF_COLORS.length];
+                    const lightColor = Utils.lighten(baseColor, 40); // Lighter tint
+
+                    // Dataset 1: Base (Min)
+                    velDatasets.push({
+                        label: d.name + ' (Base)',
+                        data: resActual.velocity.map(v => Math.min(v.pays[d.id] || 0, d.min)),
+                        backgroundColor: baseColor,
+                        stack: 'stack' + i // Group by debt index
+                    });
+                    // Dataset 2: Extra (Aggressive)
+                    velDatasets.push({
+                        label: d.name + ' (Extra)',
+                        data: resActual.velocity.map(v => Math.max(0, (v.pays[d.id] || 0) - d.min)),
+                        backgroundColor: lightColor,
+                        stack: 'stack' + i // Group by debt index
+                    });
+                });
+
                 ChartManager.render(`c-vel-${bid}`, 'bar', {
-                    labels: res.velocity.map(v => 'Mo ' + v.month),
-                    datasets: debts.map((d, i) => ({ label: d.name, data: res.velocity.map(v => v.pays[d.id] || 0), backgroundColor: DF_COLORS[i % DF_COLORS.length], stack: '0' }))
-                }, { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } });
+                    labels: resActual.velocity.map(v => 'Mo ' + v.month),
+                    datasets: velDatasets
+                }, {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.1)' } } },
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.dataset.label + ': $' + Math.round(c.raw) } } }
+                });
+
+                /* --- BALANCE CHART (COMPARISON) --- */
+                // Dataset 1: Standard (Solid)
+                // Dataset 2: Aggressive (Dotted)
+                const balDatasets = [];
+                debts.forEach((d, i) => {
+                    const color = DF_COLORS[i % DF_COLORS.length];
+                    // Standard Line (Baseline) - Only if different
+                    balDatasets.push({
+                        label: d.name + ' (Std)',
+                        data: resBaseline.history.map(h => h[d.id]),
+                        borderColor: color,
+                        backgroundColor: 'transparent',
+                        borderWidth: 1,
+                        pointRadius: 0,
+                        borderDash: []
+                    });
+                    // Aggressive Line (Simulation)
+                    balDatasets.push({
+                        label: d.name + ' (Aggressive)',
+                        data: resActual.history.map(h => h[d.id]),
+                        borderColor: color,
+                        backgroundColor: color + '10', // Very faint fill
+                        fill: true,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        borderDash: [5, 5] // Dotted Line
+                    });
+                });
 
                 ChartManager.render(`c-bal-${bid}`, 'line', {
-                    labels: res.history.map((_, i) => 'Mo ' + i),
-                    datasets: debts.map((d, i) => ({ label: d.name, data: res.history.map(h => h[d.id]), borderColor: DF_COLORS[i % DF_COLORS.length], backgroundColor: DF_COLORS[i % DF_COLORS.length] + '20', fill: true, pointRadius: 0 }))
-                }, { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } });
+                    labels: resActual.history.map((_, i) => 'Mo ' + i),
+                    datasets: balDatasets
+                }, { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.1)' } } }, plugins: { legend: { display: false } } });
             },
             applySim(bid) {
                 const b = Store.data.buckets.find(x => x.id === bid);
@@ -1604,26 +1682,30 @@
 
                 const res = b.simSettings.lastRes;
 
-                // SNAPSHOT CURRENT STATE
-                let originalState = b.payoffPlan && b.payoffPlan.originalState ? b.payoffPlan.originalState : {};
-
-                if (Object.keys(originalState).length === 0) {
+                // SNAPSHOT CURRENT STATE (Only if not already set)
+                // This ensures we keep the ORIGINAL-ORIGINAL state if we modify the plan midway
+                if (!b.payoffPlan || !b.payoffPlan.originalState) {
+                    let originalState = {};
                     b.expenses.forEach(e => {
                         // If Aggressive, original is minPayment, otherwise amount
                         let amt = b.aggressive ? (e.minPayment || e.amount) : e.amount;
                         originalState[e.id] = { amount: amt, locked: e.locked };
                     });
+                    // CREATE NEW PLAN
+                    b.payoffPlan = {
+                        active: true,
+                        startDate: new Date().toISOString(),
+                        matrix: res.matrix,
+                        totalBudget: res.actualBudget,
+                        originalState: originalState,
+                        settings: { ...b.simSettings }
+                    };
+                } else {
+                    // Update existing plan details but KEEP originalState
+                    b.payoffPlan.matrix = res.matrix;
+                    b.payoffPlan.totalBudget = res.actualBudget;
+                    b.payoffPlan.settings = { ...b.simSettings };
                 }
-
-                // SAVE PLAN
-                b.payoffPlan = {
-                    active: true,
-                    startDate: new Date().toISOString(),
-                    matrix: res.matrix,
-                    totalBudget: res.actualBudget,
-                    originalState: originalState,
-                    settings: { ...b.simSettings } // Save settings for future review
-                };
 
                 Store.checkPlans(); // Run the update logic immediately
                 Store.save();
