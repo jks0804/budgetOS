@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="budgetOS v63: Payoff Simulator refresh">
+    <meta name="description" content="budgetOS v64: Analytics + title bars">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233b82f6' d='M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z' /%3E%3C/svg%3E">
-    <title>budgetOS v63</title>
+    <title>budgetOS v64</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
@@ -232,16 +232,30 @@
         }
 
         .win-header {
-            height: 42px;
-            padding: 0 12px;
+            height: 46px;
+            padding: 0 12px 0 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            background: var(--surface-1);
+            background:
+                linear-gradient(to right, color-mix(in srgb, var(--win-accent, var(--accent)) 14%, transparent) 0%, transparent 60%),
+                var(--surface-2);
             border-bottom: 1px solid var(--win-border);
             border-radius: 12px 12px 0 0;
             cursor: grab;
             flex-shrink: 0;
+            position: relative;
+        }
+
+        .win-header::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 6px;
+            bottom: 6px;
+            width: 3px;
+            border-radius: 0 2px 2px 0;
+            background: var(--win-accent, var(--accent));
         }
 
         .win-header:active {
@@ -250,10 +264,18 @@
 
         .win-title {
             display: flex;
-            gap: 8px;
+            gap: 10px;
             align-items: center;
-            font-weight: 600;
-            font-size: 0.95rem;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 0.2px;
+            color: var(--text-main);
+        }
+
+        .win-title svg.icon {
+            width: 1.15em;
+            height: 1.15em;
+            color: var(--win-accent, var(--accent));
         }
 
         .win-btn {
@@ -1068,6 +1090,163 @@
 
         .toggle-switch.on::after {
             left: 20px;
+        }
+
+        /* Analytics dashboard */
+        #win-analytics {
+            width: 960px;
+            height: 640px;
+        }
+
+        .analytics-body {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+            padding: 2px;
+            height: 100%;
+        }
+
+        .an-cards {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .an-card {
+            background: var(--surface-1);
+            border: 1px solid var(--win-border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            border-left: 3px solid var(--text-muted);
+        }
+
+        .an-card .an-label {
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .an-card .an-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .an-row {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 12px;
+            min-height: 220px;
+        }
+
+        .an-panel {
+            background: var(--surface-1);
+            border: 1px solid var(--win-border);
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .an-panel-title {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .an-panel-chart {
+            flex: 1;
+            position: relative;
+            min-height: 140px;
+        }
+
+        .an-debt-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .an-debt-stat {
+            background: var(--surface-dim);
+            border-radius: 6px;
+            padding: 8px 10px;
+        }
+
+        .an-debt-stat .n {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+
+        .an-debt-stat .l {
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
+        }
+
+        .an-goal-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .an-goal-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .an-goal-name {
+            min-width: 120px;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .an-goal-bar {
+            flex: 1;
+            height: 10px;
+            background: var(--surface-dim);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .an-goal-fill {
+            height: 100%;
+            background: var(--savings);
+            border-radius: 5px;
+            transition: width 0.3s;
+        }
+
+        .an-goal-fill.done {
+            background: var(--success);
+        }
+
+        .an-goal-pct {
+            min-width: 160px;
+            text-align: right;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .an-empty {
+            color: var(--text-muted);
+            font-style: italic;
+            font-size: 0.85rem;
+            padding: 8px 0;
         }
 
         .agg-banner {
@@ -2036,7 +2215,92 @@
             },
 
             /* --- ANALYTICS --- */
-            openAnalytics() { const id = 'analytics'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); this.createWindow(id, 'Analytics', 'pie', '#fbbf24', () => `<div class="chart-container" style="height:50%"><canvas id="chart-flow"></canvas></div><div class="chart-container" style="height:50%"><canvas id="chart-buckets"></canvas></div>`); this.windows[id].refresh = () => OS.renderCharts(); setTimeout(() => this.renderCharts(), 50); },
+            openAnalytics() {
+                const id = 'analytics';
+                if (document.getElementById(`win-${id}`)) return this.toggleWindow(id);
+                this.createWindow(id, 'Analytics', 'pie', '#fbbf24', () => {
+                    // Gather debt stats
+                    let totalDebt = 0, totalDebtPay = 0, weightedApr = 0;
+                    const activeDebts = [];
+                    Store.data.buckets.forEach(b => {
+                        if (b.type !== 'debt') return;
+                        b.expenses.forEach(e => {
+                            const bal = parseFloat(e.balance) || 0;
+                            if (bal > 0) {
+                                activeDebts.push({ id: `${b.id}-${e.id}`, name: e.name, balance: bal, rate: parseFloat(e.apr) || 0, min: parseFloat(e.amount) || 0 });
+                                totalDebt += bal;
+                                totalDebtPay += parseFloat(e.amount) || 0;
+                                weightedApr += bal * (parseFloat(e.apr) || 0);
+                            }
+                        });
+                    });
+                    const avgApr = totalDebt > 0 ? (weightedApr / totalDebt) : 0;
+                    let estMonths = 0;
+                    if (activeDebts.length > 0 && totalDebtPay > 0) {
+                        const sim = DFPEngine.run(JSON.parse(JSON.stringify(activeDebts)), totalDebtPay, 'avalanche', true);
+                        estMonths = sim.months;
+                    }
+                    const fmtTime = (m) => (!m || m >= 600) ? '—' : (m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m}mo`);
+
+                    // Gather savings goals
+                    const goals = [];
+                    Store.data.buckets.forEach(b => {
+                        if (b.type !== 'savings') return;
+                        b.expenses.forEach(e => {
+                            const saved = parseFloat(e.saved) || 0;
+                            const goal = parseFloat(e.goal) || 0;
+                            if (goal > 0) goals.push({ name: e.name, saved, goal, pct: Math.min(100, (saved / goal) * 100), monthly: parseFloat(e.amount) || 0 });
+                        });
+                    });
+
+                    const goalsHtml = goals.length === 0
+                        ? '<div class="an-empty">No savings goals with a target set</div>'
+                        : goals.map(g => {
+                            const remaining = Math.max(0, g.goal - g.saved);
+                            const monthsToGoal = g.monthly > 0 && remaining > 0 ? Math.ceil(remaining / g.monthly) : null;
+                            const pctLabel = `${Math.round(g.pct)}% · ${Utils.fmt(g.saved)} / ${Utils.fmt(g.goal)}${monthsToGoal ? ` · ${monthsToGoal}mo` : ''}`;
+                            return `<div class="an-goal-row"><span class="an-goal-name">${g.name}</span><div class="an-goal-bar"><div class="an-goal-fill ${g.pct >= 100 ? 'done' : ''}" style="width:${g.pct}%"></div></div><span class="an-goal-pct">${pctLabel}</span></div>`;
+                        }).join('');
+
+                    return `
+                        <div class="analytics-body">
+                            <div class="an-cards">
+                                <div class="an-card" style="border-left-color:var(--success);"><div class="an-label">Income</div><div class="an-value">${Utils.fmt(Store.totalIncome)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--danger);"><div class="an-label">Fixed</div><div class="an-value">${Utils.fmt(Store.lockedTotal)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--accent);"><div class="an-label">Flow</div><div class="an-value">${Utils.fmt(Store.availableFlow)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--savings);"><div class="an-label">Saved</div><div class="an-value">${Utils.fmt(Store.totalSaved)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--debt);"><div class="an-label">Total Debt</div><div class="an-value">${Utils.fmt(totalDebt)}</div></div>
+                            </div>
+                            <div class="an-row">
+                                <div class="an-panel">
+                                    <div class="an-panel-title">Monthly Flow</div>
+                                    <div class="an-panel-chart"><canvas id="chart-flow"></canvas></div>
+                                </div>
+                                <div class="an-panel">
+                                    <div class="an-panel-title">Debt Overview</div>
+                                    <div class="an-debt-stats">
+                                        <div class="an-debt-stat"><div class="n">${activeDebts.length}</div><div class="l">Active Debts</div></div>
+                                        <div class="an-debt-stat"><div class="n">${avgApr.toFixed(2)}%</div><div class="l">Avg APR (weighted)</div></div>
+                                        <div class="an-debt-stat"><div class="n">${Utils.fmt(totalDebtPay)}</div><div class="l">Monthly Payoff</div></div>
+                                        <div class="an-debt-stat"><div class="n">${fmtTime(estMonths)}</div><div class="l">Est. Debt-Free</div></div>
+                                    </div>
+                                    <div class="an-panel-chart"><canvas id="chart-debt"></canvas></div>
+                                </div>
+                            </div>
+                            <div class="an-panel" style="min-height:220px;">
+                                <div class="an-panel-title">Bucket Breakdown</div>
+                                <div class="an-panel-chart"><canvas id="chart-buckets"></canvas></div>
+                            </div>
+                            <div class="an-panel">
+                                <div class="an-panel-title">Savings Goals</div>
+                                ${goalsHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+                this.windows[id].refresh = () => OS.renderCharts();
+                setTimeout(() => this.renderCharts(), 50);
+            },
             openSettings() {
                 const id = 'settings';
                 if (document.getElementById(`win-${id}`)) return this.toggleWindow(id);
@@ -2082,16 +2346,86 @@
             selectType(el, t) { document.getElementById('nb-type').value = t; document.querySelectorAll('.type-card').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
             selectIcon(el, i, id) { document.getElementById(`nb-icon-${id}`).value = i; document.querySelectorAll(`#win-${id} .icon-option`).forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
             renderCharts() {
-                const ctxFlow = document.getElementById('chart-flow'); const ctxBuckets = document.getElementById('chart-buckets');
-                if (ctxFlow) { ChartManager.render('chart-flow', 'doughnut', { labels: ['Fixed', 'Flow'], datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }] }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: ThemeColors.textMuted } } } }); }
+                const ctxFlow = document.getElementById('chart-flow');
+                const ctxBuckets = document.getElementById('chart-buckets');
+                const ctxDebt = document.getElementById('chart-debt');
+
+                if (ctxFlow) {
+                    ChartManager.render('chart-flow', 'doughnut', {
+                        labels: ['Fixed', 'Flow'],
+                        datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }]
+                    }, {
+                        responsive: true, maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: { legend: { position: 'bottom', labels: { color: ThemeColors.textMuted, boxWidth: 12, font: { size: 11 } } } }
+                    });
+                }
+
                 if (ctxBuckets) {
                     const labels = [], dataFixed = [], dataFlow = [];
                     Store.data.buckets.forEach(b => {
-                        const total = b.expenses.reduce((s, e) => s + Store.getMonthly(e), 0); const pct = Store.totalIncome ? Math.round((total / Store.totalIncome) * 100) : 0;
-                        labels.push(`${b.name}: $${Math.round(total)} (${pct}%)`); let fixed = 0; let flow = 0; b.expenses.forEach(e => { if (e.locked) fixed += Store.getMonthly(e); else flow += parseFloat(e.amount) || 0; });
+                        const total = b.expenses.reduce((s, e) => s + Store.getMonthly(e), 0);
+                        const pct = Store.totalIncome ? Math.round((total / Store.totalIncome) * 100) : 0;
+                        labels.push(`${b.name}: $${Math.round(total)} (${pct}%)`);
+                        let fixed = 0; let flow = 0;
+                        b.expenses.forEach(e => { if (e.locked) fixed += Store.getMonthly(e); else flow += parseFloat(e.amount) || 0; });
                         dataFixed.push(fixed); dataFlow.push(flow);
                     });
-                    ChartManager.render('chart-buckets', 'bar', { labels: labels, datasets: [{ label: 'Fixed', data: dataFixed, backgroundColor: '#f87171', borderRadius: 4, stack: '0' }, { label: 'Flow', data: dataFlow, backgroundColor: '#38bdf8', borderRadius: 4, stack: '0' }] }, { responsive: true, maintainAspectRatio: false, scales: { y: { stacked: true, beginAtZero: true, grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted } }, x: { stacked: true, grid: { display: false }, ticks: { color: ThemeColors.textMuted } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => { let total = 0; c.chart.data.datasets.forEach(d => total += d.data[c.dataIndex]); const pct = total > 0 ? Math.round((c.raw / total) * 100) : 0; return `${c.dataset.label}: $${c.raw} (${pct}%)`; } } } } });
+                    ChartManager.render('chart-buckets', 'bar', {
+                        labels: labels,
+                        datasets: [
+                            { label: 'Fixed', data: dataFixed, backgroundColor: '#f87171', borderRadius: 4, stack: '0' },
+                            { label: 'Flow', data: dataFlow, backgroundColor: '#38bdf8', borderRadius: 4, stack: '0' }
+                        ]
+                    }, {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: {
+                            y: { stacked: true, beginAtZero: true, grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted } },
+                            x: { stacked: true, grid: { display: false }, ticks: { color: ThemeColors.textMuted } }
+                        },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => { let total = 0; c.chart.data.datasets.forEach(d => total += d.data[c.dataIndex]); const pct = total > 0 ? Math.round((c.raw / total) * 100) : 0; return `${c.dataset.label}: $${c.raw} (${pct}%)`; } } } }
+                    });
+                }
+
+                if (ctxDebt) {
+                    const activeDebts = [];
+                    Store.data.buckets.forEach(b => {
+                        if (b.type !== 'debt') return;
+                        b.expenses.forEach(e => {
+                            const bal = parseFloat(e.balance) || 0;
+                            if (bal > 0) activeDebts.push({ id: e.id, name: e.name, balance: bal, rate: parseFloat(e.apr) || 0, min: parseFloat(e.amount) || 0 });
+                        });
+                    });
+                    const totalPay = activeDebts.reduce((s, d) => s + d.min, 0);
+                    if (activeDebts.length > 0 && totalPay > 0) {
+                        const res = DFPEngine.run(JSON.parse(JSON.stringify(activeDebts)), totalPay, 'avalanche', false);
+                        const totalBal = res.history.map(h => Object.values(h).reduce((s, v) => s + v, 0));
+                        const labels = totalBal.map((_, i) => i);
+                        ChartManager.render('chart-debt', 'line', {
+                            labels: labels,
+                            datasets: [{ label: 'Total Debt', data: totalBal, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.12)', fill: true, borderWidth: 2, pointRadius: 0, tension: 0.3 }]
+                        }, {
+                            responsive: true, maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { title: (c) => `Month ${c[0].label}`, label: (c) => `Total Debt: ${Utils.fmt(c.raw)}` } }
+                            },
+                            scales: {
+                                y: { grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted, callback: (v) => '$' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v) } },
+                                x: { grid: { display: false }, ticks: { color: ThemeColors.textMuted, maxRotation: 0, autoSkipPadding: 20 } }
+                            }
+                        });
+                    } else {
+                        if (ChartManager.instances['chart-debt']) ChartManager.destroy('chart-debt');
+                        const ctx = ctxDebt.getContext('2d');
+                        ctx.clearRect(0, 0, ctxDebt.width, ctxDebt.height);
+                        ctx.fillStyle = ThemeColors.textMuted;
+                        ctx.font = '12px ' + getComputedStyle(document.body).getPropertyValue('--font');
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('No active debts to project', ctxDebt.width / 2, ctxDebt.height / 2);
+                    }
                 }
             },
             createWindow(id, title, iconn, color, gen) {
@@ -2103,7 +2437,8 @@
                 let top = layout ? layout.y : (window.innerHeight / 2 - 200 + Math.random() * 40); if (top < 0) top = 0;
                 if (layout) { w.style.left = layout.x + 'px'; w.style.top = top + 'px'; w.style.width = layout.w + 'px'; w.style.height = layout.h + 'px'; }
                 else { w.style.left = (window.innerWidth / 2 - 340 + Math.random() * 40) + 'px'; w.style.top = top + 'px'; }
-                w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title" style="color:${color}">${icon(iconn)} ${title}</div><div class="win-controls" style="display:flex; gap:4px;"><button class="win-btn" onclick="OS.minimize('${id}')">_</button><button class="win-btn" onclick="OS.closeWindow('${id}')" style="font-size: 14px; line-height: 1;">×</button></div></div><div class="win-body" id="body-${id}"></div><div class="resize-handle" onmousedown="OS.startResize(event,'${id}')"></div>`;
+                w.style.setProperty('--win-accent', color);
+                w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title">${icon(iconn)} ${title}</div><div class="win-controls" style="display:flex; gap:4px;"><button class="win-btn" onclick="OS.minimize('${id}')">_</button><button class="win-btn" onclick="OS.closeWindow('${id}')" style="font-size: 14px; line-height: 1;">×</button></div></div><div class="win-body" id="body-${id}"></div><div class="resize-handle" onmousedown="OS.startResize(event,'${id}')"></div>`;
                 w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock();
             },
             renderContent(id) {
@@ -2129,6 +2464,10 @@
                     ChartManager.destroy(`c-bal-${id.replace('batch-sim-', '')}`);
                 } else if (id.startsWith('item-sim-')) {
                     ChartManager.destroy(`c-ibal-${id.replace('item-sim-', '')}`);
+                } else if (id === 'analytics') {
+                    ChartManager.destroy('chart-flow');
+                    ChartManager.destroy('chart-buckets');
+                    ChartManager.destroy('chart-debt');
                 }
 
                 this.renderDock();
