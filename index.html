@@ -1,0 +1,2563 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="budgetOS v64: Analytics + title bars">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233b82f6' d='M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z' /%3E%3C/svg%3E">
+    <title>budgetOS v64</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --win-bg: rgba(30, 41, 59, 0.98);
+            --win-border: var(--surface-3);
+            --accent: #38bdf8;
+            --success: #4ade80;
+            --danger: #f87171;
+            --warning: #fbbf24;
+            --debt: #f59e0b;
+            --savings: #c084fc;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --dock-bg: rgba(15, 23, 42, 0.85);
+            --font: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            /* Surface tokens (auto-flip in light theme) */
+            --surface-1: var(--surface-1);
+            --surface-2: var(--surface-2);
+            --surface-3: var(--surface-3);
+            --surface-dim: var(--surface-dim);
+            --surface-inset: var(--surface-inset);
+            --grid-line: var(--surface-2);
+            --star-color: #ffffff;
+            --on-accent: #000000;
+        }
+
+        body[data-theme="light"] {
+            --bg-dark: #eef2f7;
+            --win-bg: rgba(255, 255, 255, 0.98);
+            --win-border: rgba(15, 23, 42, 0.12);
+            --accent: #0284c7;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --debt: #ea580c;
+            --savings: #9333ea;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --dock-bg: rgba(255, 255, 255, 0.9);
+            --surface-1: rgba(15, 23, 42, 0.03);
+            --surface-2: rgba(15, 23, 42, 0.05);
+            --surface-3: rgba(15, 23, 42, 0.08);
+            --surface-dim: rgba(15, 23, 42, 0.04);
+            --surface-inset: rgba(15, 23, 42, 0.06);
+            --grid-line: rgba(15, 23, 42, 0.07);
+            --star-color: #94a3b8;
+            --on-accent: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            font-family: var(--font);
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            color: var(--text-main);
+            background: var(--bg-dark);
+        }
+
+        /* Dragging */
+        body.is-dragging * {
+            pointer-events: none !important;
+            cursor: grabbing !important;
+        }
+
+        body.is-dragging .window {
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            transform: scale(1.01);
+            transition: transform 0.1s;
+        }
+
+        .window,
+        .dock-icon,
+        #desktop {
+            will-change: transform;
+            transform: translateZ(0);
+        }
+
+        #space-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        #desktop {
+            position: absolute;
+            top: 50px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1;
+        }
+
+        /* Top Bar */
+        #top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 50px;
+            background: var(--dock-bg);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--win-border);
+            display: grid;
+            grid-template-columns: 200px 1fr 100px;
+            align-items: center;
+            padding: 0 24px;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-weight: 700;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-main);
+        }
+
+        .metrics-group {
+            display: flex;
+            gap: 40px;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .metric {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 80px;
+        }
+
+        .metric span {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .metric b {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .metric.fix b {
+            color: var(--danger);
+        }
+
+        .metric.flo b {
+            color: var(--accent);
+        }
+
+        .metric.sav b {
+            color: var(--savings);
+        }
+
+        .inflow-text {
+            font-size: 0.75rem;
+            font-weight: 400;
+            opacity: 0.7;
+            color: #e9d5ff;
+            margin-left: 6px;
+        }
+
+        #clock {
+            font-variant-numeric: tabular-nums;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-align: right;
+        }
+
+        /* Windows */
+        .window {
+            position: absolute;
+            width: 700px;
+            height: 400px;
+            background: var(--win-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--win-border);
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            animation: winOpen 0.2s cubic-bezier(0.1, 0.9, 0.2, 1);
+            min-width: 650px;
+            min-height: 300px;
+            contain: content;
+        }
+
+        @keyframes winOpen {
+            from {
+                transform: scale(0.95);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .window.active {
+            border-color: rgba(255, 255, 255, 0.2);
+            z-index: 100;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
+        }
+
+        .win-header {
+            height: 46px;
+            padding: 0 12px 0 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background:
+                linear-gradient(to right, color-mix(in srgb, var(--win-accent, var(--accent)) 14%, transparent) 0%, transparent 60%),
+                var(--surface-2);
+            border-bottom: 1px solid var(--win-border);
+            border-radius: 12px 12px 0 0;
+            cursor: grab;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .win-header::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 6px;
+            bottom: 6px;
+            width: 3px;
+            border-radius: 0 2px 2px 0;
+            background: var(--win-accent, var(--accent));
+        }
+
+        .win-header:active {
+            cursor: grabbing;
+        }
+
+        .win-title {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 0.2px;
+            color: var(--text-main);
+        }
+
+        .win-title svg.icon {
+            width: 1.15em;
+            height: 1.15em;
+            color: var(--win-accent, var(--accent));
+        }
+
+        .win-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            background: var(--surface-2);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: 0.2s;
+        }
+
+        .win-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--text-main);
+        }
+
+        .win-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            overflow: hidden;
+        }
+
+        .win-list-area {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 50px;
+            padding-right: 4px;
+        }
+
+        .win-footer {
+            padding: 12px 16px;
+            background: var(--surface-dim);
+            border-top: 1px solid var(--win-border);
+            border-radius: 0 0 12px 12px;
+            flex-shrink: 0;
+            display: flex;
+            gap: 10px;
+        }
+
+        .resize-handle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 20px;
+            height: 20px;
+            cursor: se-resize;
+            z-index: 10;
+            background: linear-gradient(135deg, transparent 50%, var(--surface-3) 50%);
+            border-bottom-right-radius: 12px;
+        }
+
+        .resize-handle:hover {
+            background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
+        }
+
+        /* Grid */
+        .cols-expense {
+            grid-template-columns: 20px 28px 32px minmax(120px, 1fr) 60px 80px 36px;
+        }
+
+        .cols-debt {
+            grid-template-columns: 20px 28px minmax(120px, 1fr) 85px 50px 100px 70px;
+        }
+
+        .cols-savings {
+            grid-template-columns: 20px 28px minmax(120px, 1fr) 80px 80px 90px 36px;
+        }
+
+        .grid-header {
+            display: grid;
+            gap: 8px;
+            padding: 0 8px;
+            margin-bottom: 6px;
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .item-container {
+            background: var(--surface-1);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            border-left: 3px solid transparent;
+            transition: background 0.2s;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .item-container:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .grid-row {
+            display: grid;
+            gap: 8px;
+            align-items: center;
+            padding: 8px;
+        }
+
+        .item-container.locked {
+            border-left-color: var(--danger);
+            background: rgba(248, 113, 113, 0.05);
+        }
+
+        .item-container.flow {
+            border-left-color: var(--accent);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .item-container.debt-row {
+            border-left-color: var(--debt);
+            background: rgba(245, 158, 11, 0.05);
+        }
+
+        .item-container.savings-row {
+            border-left-color: var(--savings);
+            background: rgba(168, 85, 247, 0.05);
+        }
+
+        .item-container.spillover {
+            border-left-color: var(--success);
+            background: rgba(74, 222, 128, 0.1);
+        }
+
+        .item-container.underwater {
+            border-left-color: #dc2626;
+            background: rgba(220, 38, 38, 0.15);
+        }
+
+        .item-container.aggressive {
+            border-left-color: #f97316;
+            background: linear-gradient(90deg, rgba(249, 115, 22, 0.1) 0%, rgba(249, 115, 22, 0.01) 100%);
+        }
+
+        .aggressive-badge {
+            font-size: 0.65rem;
+            background: #f97316;
+            color: black;
+            font-weight: bold;
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-left: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .row-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 8px;
+            background: var(--surface-dim);
+            border-top: 1px solid var(--surface-2);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .meta-highlight {
+            color: var(--success);
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .meta-danger {
+            color: #fca5a5;
+            font-weight: bold;
+        }
+
+        .meta-warn {
+            color: var(--warning);
+        }
+
+        /* Inputs & UI */
+        input {
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+    width: 100%;
+            font-family: inherit;
+            font-size: 0.95rem;
+            padding: 4px;
+            border-radius: 4px;
+            user-select: text;
+        }
+
+        input:focus {
+            outline: none;
+            background: var(--surface-3);
+        }
+
+        input[type="number"] {
+            text-align: right;
+        }
+
+        .btn-icon {
+            background: var(--surface-2);
+            border: 1px solid var(--surface-2);
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .btn-icon:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: var(--text-main);
+    transform: scale(1.05);
+        }
+
+        .action-group {
+            display: flex;
+            gap: 4px;
+            justify-content: flex-end;
+        }
+
+        .btn-action {
+            flex: 1;
+            padding: 10px;
+            background: var(--surface-2);
+            border: 1px solid var(--win-border);
+            color: var(--text-main);
+    border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.2s;
+            font-weight: 600;
+        }
+
+        .btn-action:hover {
+            background: var(--surface-3);
+        }
+
+        .btn-danger {
+            border-color: rgba(248, 113, 113, 0.3);
+            color: #fca5a5;
+            background: rgba(248, 113, 113, 0.05);
+        }
+
+        .btn-danger:hover {
+            background: rgba(248, 113, 113, 0.15);
+        }
+
+        .btn-aggressive {
+            background: rgba(249, 115, 22, 0.1);
+            color: #fdba74;
+            border-color: rgba(249, 115, 22, 0.3);
+        }
+
+        .btn-aggressive.active {
+            background: #f97316;
+            color: var(--text-main);
+        }
+
+        .win-dashboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--surface-dim);
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid var(--win-border);
+            flex-shrink: 0;
+        }
+
+        .dash-item {
+            text-align: center;
+            flex: 1;
+        }
+
+        .dash-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .dash-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .dash-sep {
+            width: 1px;
+            height: 30px;
+            background: var(--win-border);
+        }
+
+        .priority-control {
+            background: var(--surface-inset);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 1px solid var(--win-border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        input[type=range] {
+            flex: 1;
+            cursor: pointer;
+            accent-color: var(--accent);
+            height: 4px;
+        }
+
+        .weight-input-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--surface-inset);
+            border-radius: 4px;
+            padding: 2px;
+        }
+
+        .weight-label {
+            font-size: 0.6rem;
+            color: #aaa;
+            margin-right: 4px;
+        }
+
+        input.weight-val {
+            width: 30px;
+            text-align: center;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .freq-btn {
+            font-size: 0.6rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid var(--surface-3);
+            background: transparent;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+
+        .freq-btn.yr {
+            border-color: var(--warning);
+            color: var(--warning);
+        }
+
+        .sort-col {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            opacity: 0.3;
+            transition: 0.2s;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .sort-col:hover {
+            opacity: 1;
+        }
+
+        .sort-arrow {
+            background: none;
+            border: none;
+            color: var(--text-main);
+    font-size: 9px;
+            cursor: pointer;
+            line-height: 6px;
+            padding: 0;
+        }
+
+        .sort-arrow:hover {
+            color: var(--accent);
+        }
+
+        /* Dock */
+        #dock {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--dock-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--win-border);
+            border-radius: 20px;
+            padding: 10px;
+            display: flex;
+            gap: 15px;
+            z-index: 2000;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .dock-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            background: var(--surface-2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: transform 0.2s;
+            position: relative;
+            border: 1px solid transparent;
+        }
+
+        .dock-icon:hover {
+            transform: translateY(-6px) scale(1.05);
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--text-main);
+        }
+
+        .dock-icon.open {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: var(--surface-3);
+        }
+
+        .dock-dot {
+            width: 5px;
+            height: 5px;
+            background: var(--accent);
+            border-radius: 50%;
+            position: absolute;
+            bottom: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .dock-icon.open .dock-dot {
+            opacity: 1;
+        }
+
+        /* DebtFree Pro */
+        .dfp-wrapper {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            gap: 12px;
+        }
+
+        .dfp-split {
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            gap: 12px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .dfp-main {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .dfp-sidebar {
+            background: var(--surface-dim);
+            border: 1px solid var(--win-border);
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        .dfp-tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--surface-inset);
+            padding: 4px;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .dfp-tab {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 7px 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            border-radius: 4px;
+            transition: 0.15s;
+            font-family: inherit;
+        }
+
+        .dfp-tab:hover {
+            color: var(--text-main);
+        }
+
+        .dfp-tab.active {
+            background: var(--surface-3);
+            color: var(--text-main);
+    font-weight: 600;
+        }
+
+        .dfp-panel {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .dfp-panel.active {
+            display: flex;
+        }
+
+        .chart-box {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+            background: var(--surface-dim);
+            border: 1px solid var(--win-border);
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .dfp-toggle-group {
+            display: flex;
+            background: var(--surface-inset);
+            border-radius: 6px;
+            padding: 3px;
+        }
+
+        .dfp-toggle {
+            flex: 1;
+            text-align: center;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            border-radius: 4px;
+            transition: 0.15s;
+        }
+
+        .dfp-toggle.active {
+            background: var(--surface-3);
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        .dfp-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+            margin-bottom: -6px;
+        }
+
+        .dfp-input {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--win-border);
+            border-radius: 6px;
+            padding: 9px 10px;
+            font-weight: 600;
+            color: var(--text-main);
+    text-align: right;
+        }
+
+        .dfp-select {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--win-border);
+            color: var(--text-main);
+    padding: 9px 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .stat-box {
+            background: var(--surface-1);
+            padding: 10px 12px;
+            border-radius: 6px;
+            border-left: 3px solid var(--text-muted);
+        }
+
+        .stat-val {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: block;
+            color: var(--text-main);
+        }
+
+        .stat-lbl {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        /* Matrix */
+        .matrix-scroll {
+            flex: 1;
+            overflow: auto;
+            border: 1px solid var(--win-border);
+            border-radius: 6px;
+            background: var(--surface-dim);
+            min-height: 0;
+        }
+
+        .matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        .matrix-table th {
+            position: sticky;
+            top: 0;
+            background: var(--win-bg);
+            color: var(--text-muted);
+            padding: 8px;
+            text-align: left;
+            z-index: 10;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.5px;
+        }
+
+        .matrix-table td {
+            padding: 6px 8px;
+            border-bottom: 1px solid var(--surface-2);
+            color: #cbd5e1;
+        }
+
+        .matrix-row-current {
+            background: rgba(56, 189, 248, 0.15);
+            box-shadow: inset 3px 0 0 var(--accent);
+        }
+
+        .val-rollover {
+            background: rgba(74, 222, 128, 0.05);
+        }
+
+        .val-underwater {
+            background: rgba(248, 113, 113, 0.1);
+        }
+
+        .val-zero {
+            color: var(--surface-3);
+        }
+
+        .pay-extra {
+            color: var(--success);
+            font-size: 0.72rem;
+            margin-left: 4px;
+            opacity: 0.9;
+            font-weight: 700;
+        }
+
+        .pay-deficit {
+            color: var(--danger);
+            font-size: 0.72rem;
+            margin-left: 4px;
+            opacity: 0.95;
+            font-weight: 700;
+        }
+
+        .amt-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .amt-wrap input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .amt-rollover {
+            position: absolute;
+            right: 2px;
+            bottom: -12px;
+            font-size: 0.68rem;
+            margin-left: 0;
+            white-space: nowrap;
+            pointer-events: none;
+            line-height: 1;
+        }
+
+        /* Settings (Wallet) window */
+        .settings-section {
+            margin-bottom: 18px;
+        }
+
+        .settings-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .settings-section .dash-label {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .income-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .income-row input {
+            flex: 1;
+            background: var(--surface-2);
+            border: 1px solid var(--win-border);
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 0.88rem;
+        }
+
+        .income-row .btn-icon {
+            width: 28px;
+            height: 28px;
+            font-size: 0.95rem;
+        }
+
+        .btn-compact {
+            padding: 7px 14px;
+            background: var(--surface-2);
+            border: 1px solid var(--win-border);
+            color: var(--text-main);
+    border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 500;
+            transition: 0.15s;
+            font-family: inherit;
+        }
+
+        .btn-compact:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-compact.danger {
+            border-color: rgba(248, 113, 113, 0.3);
+            color: #fca5a5;
+            background: rgba(248, 113, 113, 0.05);
+        }
+
+        .btn-compact.danger:hover {
+            background: rgba(248, 113, 113, 0.12);
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-row .btn-compact {
+            flex: 1;
+        }
+
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+            font-size: 0.88rem;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 11px;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: left 0.2s;
+            box-shadow: 0 1px 3px var(--surface-inset);
+        }
+
+        .toggle-switch.on {
+            background: var(--accent);
+        }
+
+        .toggle-switch.on::after {
+            left: 20px;
+        }
+
+        /* Analytics dashboard */
+        #win-analytics {
+            width: 960px;
+            height: 640px;
+        }
+
+        .analytics-body {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+            padding: 2px;
+            height: 100%;
+        }
+
+        .an-cards {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .an-card {
+            background: var(--surface-1);
+            border: 1px solid var(--win-border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            border-left: 3px solid var(--text-muted);
+        }
+
+        .an-card .an-label {
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .an-card .an-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .an-row {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 12px;
+            min-height: 220px;
+        }
+
+        .an-panel {
+            background: var(--surface-1);
+            border: 1px solid var(--win-border);
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .an-panel-title {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .an-panel-chart {
+            flex: 1;
+            position: relative;
+            min-height: 140px;
+        }
+
+        .an-debt-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .an-debt-stat {
+            background: var(--surface-dim);
+            border-radius: 6px;
+            padding: 8px 10px;
+        }
+
+        .an-debt-stat .n {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+
+        .an-debt-stat .l {
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
+        }
+
+        .an-goal-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .an-goal-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .an-goal-name {
+            min-width: 120px;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .an-goal-bar {
+            flex: 1;
+            height: 10px;
+            background: var(--surface-dim);
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .an-goal-fill {
+            height: 100%;
+            background: var(--savings);
+            border-radius: 5px;
+            transition: width 0.3s;
+        }
+
+        .an-goal-fill.done {
+            background: var(--success);
+        }
+
+        .an-goal-pct {
+            min-width: 160px;
+            text-align: right;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .an-empty {
+            color: var(--text-muted);
+            font-style: italic;
+            font-size: 0.85rem;
+            padding: 8px 0;
+        }
+
+        .agg-banner {
+            font-size: 0.72rem;
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            color: var(--warning);
+            padding: 6px 10px;
+            border-radius: 4px;
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .stat-sub {
+            display: block;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .stat-sub .hint-int {
+            color: var(--danger);
+            font-weight: 600;
+        }
+
+        .stat-sub .hint-prin {
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        /* Icons */
+        svg.icon {
+            width: 1em;
+            height: 1em;
+            fill: currentColor;
+            display: block;
+        }
+
+        .type-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .type-card {
+            background: var(--surface-2);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .type-card:hover {
+            background: var(--surface-3);
+            transform: translateY(-2px);
+        }
+
+        .type-card.selected {
+            border-color: var(--accent);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .icon-option {
+            background: var(--surface-3);
+            border-radius: 8px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            transition: 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .icon-option:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .icon-option.selected {
+            background: var(--accent);
+            color: #0f172a;
+            border-color: white;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="space-canvas"></canvas>
+    <div id="top-bar">
+        <a href="./whitepaper.html" target="_blank" title="Click to view the Whitepaper">
+            <div class="logo">
+                <svg class="icon" style="width:24px;height:24px;color:var(--accent)" viewBox="0 0 24 24">
+                    <path
+                        d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
+                </svg>
+                budgetOS
+            </div>
+        </a>
+        <div class="metrics-group">
+            <div class="metric inc"><span>Income</span><b id="disp-income">$0.00</b></div>
+            <div class="metric fix"><span>Fixed</span><b id="disp-locked">$0.00</b></div>
+            <div class="metric flo"><span>Flow</span><b id="disp-flow">$0.00</b></div>
+            <div class="metric sav"><span>Saved</span><b id="disp-saved">$0.00</b></div>
+        </div>
+        <div id="clock">00:00</div>
+    </div>
+
+    <div id="desktop"></div>
+
+    <div id="dock">
+        <div class="dock-icon" onclick="OS.toggleWindow('analytics')" id="dock-analytics" title="Analytics"><svg
+                class="icon" viewBox="0 0 24 24">
+                <path
+                    d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z" />
+            </svg>
+            <div class="dock-dot"></div>
+        </div>
+        <div class="dock-icon" onclick="OS.toggleWindow('settings')" id="dock-settings" title="Wallet"><svg class="icon"
+                viewBox="0 0 24 24">
+                <path
+                    d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z" />
+            </svg>
+            <div class="dock-dot"></div>
+        </div>
+        <div style="width:1px; background:var(--surface-3); margin:0 5px;"></div>
+        <div class="dock-icon" onclick="OS.createBucketPrompt()" title="New Project"><svg class="icon"
+                style="color:var(--success)" viewBox="0 0 24 24">
+                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+            </svg></div>
+        <div id="dock-apps" style="display:flex; gap:15px;"></div>
+    </div>
+
+    <script>
+        /* --- UTILS --- */
+        const Utils = {
+            currencyFmt: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
+            fmt: (n) => Utils.currencyFmt.format(n),
+            sanitize: (str) => { const d = document.createElement('div'); d.innerText = str; return d.innerHTML; },
+            debounce: (func, wait) => { let timeout; return (...args) => { clearTimeout(timeout); timeout = setTimeout(() => func.apply(this, args), wait); }; },
+            getMonthDiff: (d1, d2) => (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth()),
+            lighten: (color, percent) => {
+                const num = parseInt(color.replace("#", ""), 16);
+                const amt = Math.round(2.55 * percent);
+                const R = (num >> 16) + amt; const B = ((num >> 8) & 0x00ff) + amt; const G = (num & 0x0000ff) + amt;
+                return "#" + (0x1000000 + (R < 255 ? (R < 1 ? 0 : R) : 255) * 0x10000 + (B < 255 ? (B < 1 ? 0 : B) : 255) * 0x100 + (G < 255 ? (G < 1 ? 0 : G) : 255)).toString(16).slice(1);
+            },
+            hexToRgba: (hex, alpha) => {
+                const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+        };
+
+        const ICONS = {
+            folder: '<path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>',
+            home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
+            card: '<path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/>',
+            pig: '<path d="M19.83 7.5l-2.27-2.27c.07-.42.18-.81.31-1.2.22-.57-.4-1.08-.92-.79-.38.23-.73.53-1.06.87C14.67 3.28 12.88 2.88 11 3c-4.17.25-7.68 3.36-8.68 7.45-.36 1.47.75 2.55 2.14 2.55H5v6h3v-4h8v4h3v-7.15c.08-.71.12-1.44.09-2.17-.05-1.19-.47-2.28-1.28-3.18zM15.5 10.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>',
+            bomb: '<path d="M11.25 6c.39 0 .75-.07 1.09-.21l-.36 1.66 1.95.49.36-1.66c1.47.63 2.59 1.84 3.03 3.31l1.92-.62c-.65-2.15-2.31-3.9-4.49-4.81l.66-2.45-1.93-.52-.66 2.45C12.15 3.22 11.21 3 10.22 3 5.71 3 2 6.58 2 11s3.71 8 8.22 8c3.39 0 6.35-2.03 7.59-4.96l-1.84-.75c-.89 2.09-3 3.54-5.44 3.54-3.27 0-5.97-2.58-5.97-5.83S7.25 5.17 10.53 5.17c.24 0 .48.01.72.04V6h-.01z"/>',
+            bolt: '<path d="M7 2v11h3v9l7-12h-4l4-8z"/>',
+            car: '<path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99z"/>',
+            food: '<path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/>',
+            gift: '<path d="M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15h-2v-2h-2v2H8v-2H6v2H4v-6h16v6z"/>',
+            mobile: '<path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/>',
+            heart: '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>',
+            game: '<path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>',
+            plane: '<path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>',
+            cart: '<path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/>',
+            shirt: '<path d="M13 3.67V11h1.5V5.07l4.5 1.5V21h-14V6.57l4.5-1.5V11H11V3.67L8 3 3 5v16h18V5l-5-2-3 .67z"/>',
+            grad: '<path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/>',
+            chart: '<path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>',
+            baby: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 2c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm4 14H8v-2c0-1.33 2.67-2 4-2s4 .67 4 2v2z"/>',
+            trash: '<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
+            lock: '<path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>',
+            unlock: '<path d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z"/>',
+            rocket: '<path d="M12 2.5s-6 3.5-6 9.5c0 1.5.5 2.5 1.5 3.5 0 1.5-1 3-3 3 2.5 0 4.5-1.5 5-2.5.5 1 2.5 2.5 5 2.5-2 0-3-1.5-3-3 1-1 1.5-2 1.5-3.5 0-6-6-9.5-6-9.5z"/>',
+            chess: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 14h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2zm-4 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2zm-4 8H7v-2h2v2zm0-4H7v-2h2v2zm0-4H7V7h2v2z"/>',
+            file: '<path d="M6 2c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6H6zm7 7V3.5L18.5 9H13z"/>',
+            plus: '<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>',
+            pie: '<path d="M11 2v20c-5.07-.5-9-4.79-9-10s4.07-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z"/>',
+            wallet: '<path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>'
+        };
+        function icon(n) { return `<svg class="icon" viewBox="0 0 24 24">${ICONS[n] || ICONS['folder']}</svg>`; }
+
+        /* --- THEME + CHART MANAGER --- */
+        const ThemeColors = { textMuted: '#94a3b8', gridLine: 'rgba(255,255,255,0.05)' };
+        const Theme = {
+            apply(light) {
+                document.body.setAttribute('data-theme', light ? 'light' : 'dark');
+                const s = getComputedStyle(document.body);
+                ThemeColors.textMuted = s.getPropertyValue('--text-muted').trim() || '#94a3b8';
+                ThemeColors.gridLine = s.getPropertyValue('--grid-line').trim() || 'rgba(255,255,255,0.05)';
+                Chart.defaults.color = ThemeColors.textMuted;
+                Chart.defaults.borderColor = ThemeColors.gridLine;
+            }
+        };
+        Chart.defaults.color = ThemeColors.textMuted;
+        Chart.defaults.borderColor = ThemeColors.gridLine;
+        const DF_COLORS = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399', '#fbbf24', '#f87171', '#818cf8'];
+
+        const ChartManager = {
+            instances: {},
+            render(id, type, data, options) {
+                const ctx = document.getElementById(id);
+                if (!ctx) return;
+                if (this.instances[id]) this.instances[id].destroy();
+                this.instances[id] = new Chart(ctx, { type, data, options });
+            },
+            destroy(id) { if (this.instances[id]) { this.instances[id].destroy(); delete this.instances[id]; } }
+        };
+
+        /* --- PARTICLES --- */
+        class ParticleSystem {
+            constructor() { this.c = document.createElement('canvas'); this.c.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;pointer-events:none;"; document.body.appendChild(this.c); this.ctx = this.c.getContext('2d'); this.p = []; this.rz(); window.addEventListener('resize', () => this.rz()); this.l(); }
+            rz() { this.w = this.c.width = window.innerWidth; this.h = this.c.height = window.innerHeight; }
+            burst(x, y) { for (let i = 0; i < 50; i++) { const a = Math.random() * Math.PI * 2, v = Math.random() * 10 + 2; this.p.push({ x: x * this.w, y: y * this.h, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, g: 0.5, l: 100, c: `hsl(${Math.random() * 360},80%,60%)` }); } }
+            l() { this.ctx.clearRect(0, 0, this.w, this.h); for (let i = this.p.length - 1; i >= 0; i--) { let p = this.p[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.l--; if (p.l <= 0) { this.p.splice(i, 1); continue; } this.ctx.fillStyle = p.c; this.ctx.fillRect(p.x, p.y, 5, 5); } requestAnimationFrame(() => this.l()); }
+        }
+        const Confetti = new ParticleSystem();
+
+        /* --- DEBTFREE PRO ENGINE --- */
+        const DFPEngine = {
+            findBudget(debts, targetMonths, strategy) {
+                let low = debts.reduce((s, d) => s + d.min, 0);
+                let high = debts.reduce((s, d) => s + d.balance, 0) + low;
+                let best = high;
+                for (let i = 0; i < 25; i++) {
+                    let mid = (low + high) / 2;
+                    let res = this.run(debts, mid, strategy, true);
+                    if (res.months <= targetMonths) { best = mid; high = mid; } else { low = mid; }
+                }
+                return best;
+            },
+            run(debts, budget, strategy, lightweight = false) {
+                // DEEP CLONE to prevent mutation of original objects
+                let simDebts = JSON.parse(JSON.stringify(debts));
+                let totalMin = simDebts.reduce((s, d) => s + d.min, 0);
+                let actualBudget = Math.max(budget, totalMin);
+                let months = 0; let totalInterest = 0;
+                let history = []; let velocity = []; let matrix = [];
+                // ALWAYS push initial state if not lightweight
+                if (!lightweight) history.push(this.snapshot(simDebts));
+
+                while (simDebts.some(d => d.balance > 0.01) && months < 600) {
+                    months++;
+                    let money = actualBudget;
+                    let monthPays = {};
+
+                    // 1. Accrue Interest & Pay Minimums
+                    simDebts.forEach(d => {
+                        if (d.balance > 0) {
+                            let int = d.balance * (d.rate / 100 / 12);
+                            d.balance += int; totalInterest += int;
+                        }
+                    });
+                    simDebts.forEach(d => {
+                        if (d.balance > 0) {
+                            let pay = Math.min(d.min, d.balance);
+                            if (money < pay) pay = money;
+                            d.balance -= pay; money -= pay;
+                            if (!lightweight) monthPays[d.id] = (monthPays[d.id] || 0) + pay;
+                        }
+                    });
+
+                    // 2. Extra Payment Allocation
+                    while (money > 0.01) {
+                        let active = simDebts.filter(d => d.balance > 0.01);
+                        if (active.length === 0) break;
+                        let targetGroup = [];
+                        if (strategy === 'avalanche') {
+                            let maxRate = Math.max(...active.map(d => d.rate));
+                            targetGroup = active.filter(d => Math.abs(d.rate - maxRate) < 0.001);
+                        } else {
+                            let minBal = Math.min(...active.map(d => d.balance));
+                            targetGroup = active.filter(d => Math.abs(d.balance - minBal) < 0.01);
+                        }
+                        let moneyUsed = 0;
+                        let share = money / targetGroup.length;
+                        targetGroup.forEach(d => {
+                            let pay = Math.min(d.balance, share);
+                            d.balance -= pay; moneyUsed += pay;
+                            if (!lightweight) monthPays[d.id] = (monthPays[d.id] || 0) + pay;
+                        });
+                        money -= moneyUsed;
+                        if (moneyUsed < 0.01 && money > 0) break;
+                    }
+
+                    if (!lightweight) {
+                        history.push(this.snapshot(simDebts));
+                        velocity.push({ month: months, pays: monthPays });
+                        matrix.push({ month: months, pays: monthPays });
+                    }
+                }
+                return { months, totalInterest, history, velocity, matrix, totalMin, actualBudget };
+            },
+            snapshot(debts) { let s = {}; debts.forEach(d => s[d.id] = Math.max(0, d.balance)); return s; }
+        };
+
+        /* --- STORE --- */
+        const Store = {
+            data: { incomes: [], buckets: [], layout: {} },
+            dbKey: 'budget_os_data',
+            init() {
+                try { const s = localStorage.getItem(this.dbKey); if (s) { this.data = JSON.parse(s); this.sanitize(); } else { this.seed(); } } catch (e) { this.seed(); }
+                this.checkPlans(); this.calculate();
+            },
+            seed() {
+                this.data.incomes = [5000];
+                this.data.buckets = [
+                    { id: 'b_sav', name: 'Future', type: 'savings', color: '#c084fc', icon: 'pig', weight: 10, expenses: [{ id: 1, name: 'Savings', amount: 0, saved: 2000, goal: 10000, weight: 5, locked: false }] },
+                    { id: 'b_bills', name: 'Bills', type: 'expense', color: '#f87171', icon: 'home', weight: 0, expenses: [{ id: 2, name: 'Rent', amount: 1600, locked: true, freq: 'mo' }] },
+                    { id: 'b_debt', name: 'Loans', type: 'debt', color: '#f59e0b', icon: 'bomb', weight: 5, expenses: [{ id: 3, name: 'Visa', balance: 4500, apr: 19.5, amount: 120, weight: 10, locked: true }] }
+                ];
+                this.data.layout = {}; // RESTORED FIX
+            },
+            sanitize() {
+                if (!this.data.buckets) this.data.buckets = [];
+                if (!this.data.layout) this.data.layout = {}; // RESTORED FIX
+                this.data.buckets.forEach(b => {
+                    if (!b.type) b.type = 'expense';
+                    b.expenses.forEach(e => { if (typeof e.locked === 'undefined') e.locked = true; });
+                });
+            },
+            save() { this.calculate(); try { localStorage.setItem(this.dbKey, JSON.stringify(this.data)); } catch (e) { } OS.refreshAll(); },
+            getMonthly(e) { return e.freq === 'yr' ? (parseFloat(e.amount) || 0) / 12 : (parseFloat(e.amount) || 0); },
+
+            checkPlans() {
+                const now = new Date();
+                this.data.buckets.forEach(b => {
+                    if (b.payoffPlan && b.payoffPlan.active) {
+                        const start = new Date(b.payoffPlan.startDate);
+                        const diff = Utils.getMonthDiff(start, now);
+                        if (diff >= 0 && b.payoffPlan.matrix && b.payoffPlan.matrix[diff]) {
+                            const currentRow = b.payoffPlan.matrix[diff];
+                            b.expenses.forEach(e => { if (currentRow.pays[e.id] !== undefined) { e.amount = currentRow.pays[e.id]; e.locked = true; } });
+                            b.payoffPlan.currentMonthIdx = diff;
+                        }
+                    }
+                });
+            },
+
+            stopPlan(bid) {
+                const b = this.data.buckets.find(x => x.id === bid);
+                if (b && b.payoffPlan) {
+                    if (b.payoffPlan.originalState) {
+                        b.expenses.forEach(e => { if (b.payoffPlan.originalState[e.id]) { const orig = b.payoffPlan.originalState[e.id]; e.amount = orig.amount; e.locked = orig.locked; } });
+                    }
+                    delete b.payoffPlan; this.save();
+                }
+            },
+
+            toggleAggressive(bid) {
+                const b = this.data.buckets.find(x => x.id === bid);
+                if (b) {
+                    b.aggressive = !b.aggressive;
+                    if (b.aggressive) { b.expenses.forEach(e => { e.minPayment = parseFloat(e.amount) || 0; }); }
+                    else {
+                        if (b.payoffPlan && b.payoffPlan.active) { this.checkPlans(); }
+                        else { b.expenses.forEach(e => { if (e.minPayment !== undefined) { e.amount = e.minPayment; } }); }
+                    }
+                    this.save();
+                }
+            },
+
+            calculate() {
+                this.totalIncome = this.data.incomes.reduce((a, b) => a + (parseFloat(b) || 0), 0);
+                let lockedTotal = 0; this.totalSaved = 0; this.totalMonthlyInflow = 0;
+                this.data.buckets.forEach(b => {
+                    if (b.type === 'savings') this.totalSaved += b.expenses.reduce((s, e) => s + (parseFloat(e.saved) || 0), 0);
+                    b.expenses.forEach(e => {
+                        if (b.aggressive) { if (e.minPayment === undefined) e.minPayment = parseFloat(e.amount) || 0; lockedTotal += e.minPayment; }
+                        else { if (!e.locked) e.amount = 0; else lockedTotal += this.getMonthly(e); }
+                    });
+                });
+                this.availableFlow = Math.max(0, this.totalIncome - lockedTotal); this.lockedTotal = lockedTotal;
+
+                const activeBuckets = this.data.buckets.filter(b => parseInt(b.weight) > 0 && (b.expenses.some(e => !e.locked) || b.aggressive));
+                const totalWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
+                let distributed = 0;
+
+                if (totalWeight > 0 && this.availableFlow > 0) {
+                    activeBuckets.forEach(b => {
+                        const share = this.availableFlow * (parseInt(b.weight) / totalWeight);
+                        let flowItems = b.aggressive ? b.expenses : b.expenses.filter(e => !e.locked);
+                        const iWeight = flowItems.reduce((s, i) => s + (parseInt(i.weight) || 1), 0);
+                        if (iWeight > 0) {
+                            flowItems.forEach(i => {
+                                const flowAddon = share * ((parseInt(i.weight) || 1) / iWeight);
+                                i.amount = b.aggressive ? (parseFloat(i.minPayment) || 0) + flowAddon : flowAddon;
+                                distributed += flowAddon;
+                            });
+                        }
+                    });
+                }
+                const rem = this.availableFlow - distributed;
+                if (rem > 0.01) { const sav = this.data.buckets.find(b => b.type === 'savings'); if (sav && sav.expenses.length) { const sItem = sav.expenses.find(e => !e.locked) || sav.expenses[0]; sItem.amount = (parseFloat(sItem.amount) || 0) + rem; sItem.isSpillover = true; this.totalMonthlyInflow += rem; } }
+                else { this.data.buckets.forEach(b => b.expenses.forEach(e => e.isSpillover = false)); }
+                this.data.buckets.filter(b => b.type === 'savings').forEach(b => { this.totalMonthlyInflow += b.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0); });
+                this.data.buckets.forEach(b => { b.expenses.forEach(e => { if (b.type === 'debt') this.calcDebt(e); if (b.type === 'savings') this.calcSave(e); }); });
+                this.updateTop();
+            },
+            updateTop() {
+                if (!document.getElementById('disp-income')) return;
+                document.getElementById('disp-income').innerText = Utils.fmt(this.totalIncome);
+                document.getElementById('disp-locked').innerText = Utils.fmt(this.lockedTotal);
+                document.getElementById('disp-saved').innerHTML = `${Utils.fmt(this.totalSaved)}<span class="inflow-text">(+${Utils.fmt(this.totalMonthlyInflow)})</span>`;
+                const el = document.getElementById('disp-flow'); el.innerText = Utils.fmt(this.availableFlow); el.style.color = this.availableFlow >= 0 ? 'var(--accent)' : 'var(--danger)';
+            },
+            calcDebt(e) {
+                const bal = parseFloat(e.balance) || 0, rate = (parseFloat(e.apr) || 0) / 100 / 12, pmt = parseFloat(e.amount) || 0;
+                e.monthsToGoal = 0;
+                if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; } if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
+                if (pmt <= bal * rate) { e.meta = `Short by $${((bal * rate) - pmt).toFixed(2)}/mo`; e.status = "danger"; }
+                else { e.status = "ok"; const n = -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate); e.monthsToGoal = Math.ceil(n); e.meta = `Free in ${e.monthsToGoal} mo`; e.interestSplit = { int: bal * rate, prin: pmt - (bal * rate) }; }
+            },
+            calcSave(e) {
+                const g = parseFloat(e.goal) || 0, s = parseFloat(e.saved) || 0, m = parseFloat(e.amount) || 0;
+                if (e.isSpillover) e.meta = "Spillover"; else if (g > 0) { if (s >= g) e.meta = "Goal Met! 🎉"; else if (m > 0) { e.monthsToGoal = Math.ceil((g - s) / m); e.meta = `${e.monthsToGoal} mo to goal`; } else e.meta = "No Contribution"; } else e.meta = "Building Wealth";
+            },
+            addBucket(n, c, i, w, t) { const id = 'b_' + Date.now(); let ex = [{ id: Date.now(), name: 'Item', amount: 0, weight: 5, locked: true, freq: 'mo' }]; if (t === 'debt') ex = [{ id: Date.now(), name: 'Loan', balance: 0, apr: 0, amount: 0, weight: 5, locked: true }]; if (t === 'savings') ex = [{ id: Date.now(), name: 'Goal', saved: 0, goal: 0, amount: 0, weight: 5, locked: false }]; this.data.buckets.push({ id, name: n, color: c, icon: i, weight: parseInt(w), type: t, expenses: ex }); this.save(); OS.renderDock(); return id; },
+            deleteBucket(id) { if (confirm("Delete?")) { this.data.buckets = this.data.buckets.filter(b => b.id !== id); delete this.data.layout[id]; this.save(); OS.closeWindow(id); OS.renderDock(); } },
+            addItem(bid) { const b = this.data.buckets.find(x => x.id === bid); const n = { id: Date.now(), name: 'New', amount: 0, weight: 5, locked: true }; if (b.type === 'debt') { n.balance = 0; n.apr = 0; n.strategy = 'fixed'; } if (b.type === 'savings') { n.saved = 0; n.goal = 0; n.locked = false; } else { n.freq = 'mo'; } b.expenses.push(n); this.save(); },
+            updateItem(bid, iid, f, v) {
+                const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (!e) return;
+                const isDebt = b.type === 'debt';
+                const vStr = (v === null || v === undefined) ? '' : String(v).trim();
+                const vBlank = vStr === '';
+                const vNum = vBlank ? NaN : parseFloat(vStr);
+
+                if (f === 'amount') {
+                    e.amount = vBlank ? 0 : (isNaN(vNum) ? 0 : vNum);
+                    e.locked = true;
+                    if (isDebt) e.noMin = !vBlank && !isNaN(vNum) && vNum === 0;
+                } else {
+                    e[f] = v;
+                }
+
+                if (isDebt) {
+                    if (b.aggressive && f === 'amount' && !vBlank) e.minPayment = e.amount;
+                    const bal = parseFloat(e.balance) || 0;
+                    const r = parseFloat(e.apr) || 0;
+                    const amountEmpty = !e.amount || parseFloat(e.amount) <= 0;
+                    // Auto-refill when: blank wipe on amount, OR balance/apr change with no payment set — but respect explicit $0
+                    const shouldRefill = bal > 0 && amountEmpty && !e.noMin
+                        && (f === 'balance' || f === 'apr' || (f === 'amount' && vBlank));
+                    if (shouldRefill) {
+                        const estMin = Math.max(25, Math.ceil(bal * (r / 100 / 12) + bal * 0.01));
+                        e.amount = estMin;
+                        e.locked = true;
+                        e.noMin = false;
+                        if (b.aggressive) e.minPayment = estMin;
+                    }
+                }
+                if (f === 'balance' && parseFloat(v) === 0 && isDebt) Confetti.burst(0.5, 0.5);
+                this.save();
+            },
+            toggleLock(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); e.locked = !e.locked; if (!e.locked) { e.weight = 1; e.freq = 'mo'; } this.save(); },
+            toggleFreq(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); const e = b.expenses.find(x => x.id === iid); if (e.locked) e.freq = e.freq === 'yr' ? 'mo' : 'yr'; this.save(); },
+            deleteItem(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); if (b.expenses.length > 1) { b.expenses = b.expenses.filter(x => x.id !== iid); this.save(); } },
+            moveItem(bid, iid, dir) { const b = this.data.buckets.find(x => x.id === bid); const idx = b.expenses.findIndex(x => x.id === iid); if ((dir === -1 && idx > 0) || (dir === 1 && idx < b.expenses.length - 1)) { [b.expenses[idx], b.expenses[idx + dir]] = [b.expenses[idx + dir], b.expenses[idx]]; this.save(); } },
+            updateWindowLayout(id, x, y, w, h) { if (!this.data.layout[id]) this.data.layout[id] = {}; if (x !== null) this.data.layout[id].x = x; if (y !== null) this.data.layout[id].y = y; if (w !== null) this.data.layout[id].w = w; if (h !== null) this.data.layout[id].h = h; this.save(); },
+            exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'budget_os.json'; a.click(); },
+            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); },
+            getSetting(key) {
+                const defaults = { bgAnim: true, lightTheme: false };
+                const val = this.data.settings && this.data.settings[key];
+                return val === undefined ? !!defaults[key] : !!val;
+            },
+            toggleSetting(key) {
+                if (!this.data.settings) this.data.settings = {};
+                const wasOn = this.getSetting(key);
+                this.data.settings[key] = !wasOn;
+                if (key === 'bgAnim') Background.setAnimating(!wasOn);
+                if (key === 'lightTheme') { Theme.apply(!wasOn); Background.repaint(); }
+                this.save();
+            }
+        };
+
+        /* --- OS --- */
+        const OS = {
+            windows: {}, zIndex: 10,
+            init() { Store.init(); Theme.apply(Store.getSetting('lightTheme')); this.renderDock(); Background.init(); setInterval(() => document.getElementById('clock').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 1000); window.addEventListener('mousemove', e => this.onDrag(e)); window.addEventListener('mouseup', e => this.endDrag(e)); },
+            fmt(n) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n); },
+            toggleTime(el, m, type) { if (!m || m < 12) return; const txt = el.innerText.includes('yr') ? (type === 'debt' ? `Free in ${m} mo` : `${m} mo to goal`) : (type === 'debt' ? `Free in ${Math.floor(m / 12)} yr ${m % 12} mo` : `${Math.floor(m / 12)} yr ${m % 12} mo to goal`); el.innerText = txt; },
+            renderDock() {
+                const d = document.getElementById('dock-apps'); d.innerHTML = '';
+                Store.data.buckets.forEach(b => {
+                    const el = document.createElement('div'); el.className = 'dock-icon';
+                    if (this.windows[b.id]) el.classList.add('open');
+                    el.id = `dock-${b.id}`; el.style.color = b.color; el.innerHTML = `${icon(b.icon)}<div class="dock-dot"></div>`;
+                    el.title = b.name; el.onclick = () => this.toggleWindow(b.id); d.appendChild(el);
+                });
+                ['analytics', 'settings'].forEach(id => { const el = document.getElementById(`dock-${id}`); if (this.windows[id]) el.classList.add('open'); else el.classList.remove('open'); });
+            },
+            toggleWindow(id) {
+                const win = document.getElementById(`win-${id}`);
+                if (win) { if (win.style.display === 'none') { win.style.display = 'flex'; this.bringToFront(id); } else { if (parseInt(win.style.zIndex) === this.zIndex) { win.style.display = 'none'; } else { this.bringToFront(id); } } this.renderDock(); }
+                else { if (id === 'analytics') this.openAnalytics(); else if (id === 'settings') this.openSettings(); else this.openBucketWindow(id); }
+            },
+            openBucketWindow(id) {
+                const b = Store.data.buckets.find(x => x.id === id); if (!b) return;
+                this.createWindow(id, b.name, b.icon, b.color, () => {
+                    const bucket = Store.data.buckets.find(x => x.id === id);
+                    let d1_Lbl = "Total", d1_Val = "$0", d2_Lbl = "Monthly", d2_Val = "$0";
+                    if (bucket.type === 'debt') { d1_Lbl = "Total Debt"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.balance) || 0), 0)); d2_Lbl = "Monthly Payoff"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0)); }
+                    else if (bucket.type === 'savings') { d1_Lbl = "Total Saved"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.saved) || 0), 0)); d2_Lbl = "Monthly Inflow"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0)); }
+                    else { d1_Lbl = "Locked"; d1_Val = this.fmt(bucket.expenses.reduce((s, x) => s + (x.locked ? Store.getMonthly(x) : 0), 0)); d2_Lbl = "Total Allocation"; d2_Val = this.fmt(bucket.expenses.reduce((s, x) => s + Store.getMonthly(x), 0)); }
+                    let rows = bucket.expenses.map(e => bucket.type === 'debt' ? this.renderDebtRow(id, e, bucket.aggressive) : bucket.type === 'savings' ? this.renderSavingsRow(id, e) : this.renderExpenseRow(id, e)).join('');
+                    let footer = ''; let planBadge = '';
+                    if (bucket.type === 'debt') {
+                        if (bucket.payoffPlan && bucket.payoffPlan.active) {
+                            const mIdx = bucket.payoffPlan.currentMonthIdx || 0; const totalMos = bucket.payoffPlan.matrix ? bucket.payoffPlan.matrix.length : '?';
+                            let suffix = ''; if (bucket.aggressive) { const currentTotal = bucket.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0); const debts = bucket.expenses.map(e => ({ id: e.id, name: e.name, balance: parseFloat(e.balance) || 0, rate: parseFloat(e.apr) || 0, min: 0 })); const proj = DFPEngine.run(debts, currentTotal, 'avalanche', true); suffix = ` <span style="color:#fff; opacity:0.7;">(Aggressive: ${proj.months} mo)</span>`; }
+                            planBadge = `<div onclick="OS.openBatchSim('${id}')" style="cursor:pointer; font-size:0.75rem; background:rgba(74, 222, 128, 0.2); color:#4ade80; padding:2px 8px; border-radius:4px; font-weight:bold;" title="View Plan Progress">Plan Month: ${mIdx + 1} of ${totalMos}${suffix}</div>`;
+                            footer = `<button class="btn-action" style="background:rgba(248, 113, 113, 0.2); color:#fca5a5; margin-bottom:5px;" onclick="Store.stopPlan('${id}')">Stop Plan</button>`;
+                        } else { footer = `<button class="btn-action" style="background:var(--warning); color:#000; margin-bottom:5px;" onclick="OS.openBatchSim('${id}')">${icon('chess')} Payoff Simulator</button>`; }
+                    }
+                    let aggBtn = bucket.type === 'debt' ? `<button class="btn-icon btn-aggressive ${bucket.aggressive ? 'active' : ''}" onclick="Store.toggleAggressive('${id}')" title="Toggle Aggressive Mode" style="margin-right:8px;">${icon('bolt')}</button>` : '';
+                    let gh = bucket.type === 'debt' ? `<div class="grid-header grid-row cols-debt"><div></div><div></div><div>NAME</div><div>BALANCE</div><div>APR</div><div>CONTROL</div><div></div></div>` : bucket.type === 'savings' ? `<div class="grid-header grid-row cols-savings"><div></div><div></div><div>NAME</div><div>SAVED</div><div>GOAL</div><div>FLOW</div><div></div></div>` : `<div class="grid-header grid-row cols-expense"><div></div><div></div><div>FREQ</div><div>NAME</div><div>CTRL</div><div>AMT</div><div></div></div>`;
+                    return `<div class="win-dashboard"><div class="dash-item"><div class="dash-label">${d1_Lbl}</div><div class="dash-value" style="color:${b.color}">${d1_Val}</div></div><div class="dash-sep"></div><div class="dash-item"><div class="dash-label">${d2_Lbl}</div><div class="dash-value">${d2_Val}</div></div></div><div class="priority-control">${aggBtn}<div style="font-size:0.8rem; color:#94a3b8; white-space:nowrap;">FLOW PRIORITY</div><input type="range" min="0" max="10" step="1" value="${bucket.weight}" onchange="Store.data.buckets.find(x=>x.id=='${id}').weight=this.value;Store.save();"><div style="font-weight:bold;color:var(--accent)">${bucket.weight}</div></div><div style="display:flex; justify-content:space-between; padding:0 8px 8px 8px;">${planBadge}</div>${gh}<div class="win-list-area">${rows}</div><div class="win-footer"><button class="btn-action" style="flex:1" onclick="Store.addItem('${id}')">+ Item</button>${footer}<button class="btn-action btn-danger" style="flex:1;" onclick="Store.deleteBucket('${id}')">Delete</button></div>`;
+                });
+            },
+            renderSort(bid, id) { return `<div class="sort-col"><button class="sort-arrow" onclick="Store.moveItem('${bid}',${id},-1)">▲</button><button class="sort-arrow" onclick="Store.moveItem('${bid}',${id},1)">▼</button></div>`; },
+            renderExpenseRow(bid, e) {
+                const isAnnual = e.freq === 'yr'; const freqBtn = e.locked ? `<button class="freq-btn ${isAnnual ? 'yr' : ''}" onclick="Store.toggleFreq('${bid}',${e.id})">${isAnnual ? 'YR' : 'MO'}</button>` : `<div style="width:30px"></div>`;
+                const ctrl = e.locked ? `<div style="width:1px"></div>` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
+                const inp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">` : `<input value="${(e.amount || 0).toFixed(2)}" readonly style="text-align:right; font-weight:bold; color:var(--accent)">`;
+                let meta = ''; if (e.locked && isAnnual) meta = `<div class="row-meta"><span class="meta-warn">Annual Bill</span><span>/12 = ${this.fmt(e.amount / 12)}/mo</span></div>`;
+                return `<div class="item-container ${e.locked ? 'locked' : 'flow'}"><div class="grid-row cols-expense">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})">${e.locked ? icon('lock') : icon('unlock')}</button>${freqBtn}<input type="text" value="${e.name}" placeholder="Label" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)">${ctrl}${inp}<button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">${icon('trash')}</button></div>${meta}</div>`;
+            },
+            renderDebtRow(bid, e, isAggressive) {
+                const amtCell = e.locked
+                    ? (() => {
+                        const extra = isAggressive ? Math.max(0, (parseFloat(e.amount) || 0) - (parseFloat(e.minPayment) || 0)) : 0;
+                        const extraBadge = extra > 0.5 ? `<span class="pay-extra amt-rollover">+${this.fmt(extra)}</span>` : '';
+                        return `<div class="amt-wrap"><input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">${extraBadge}</div>`;
+                    })()
+                    : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
+                let metaText = `${e.locked ? 'Fixed' : 'Flow'} ${this.fmt(e.amount)}`; let aggClass = '';
+                if (isAggressive) {
+                    aggClass = 'aggressive';
+                    const flowPart = (parseFloat(e.amount) || 0) - (parseFloat(e.minPayment) || 0);
+                    const flowChip = flowPart > 0.5 ? `<span class="pay-extra">+${this.fmt(flowPart)} rollover</span>` : '<span style="opacity:0.5">no rollover yet</span>';
+                    metaText = `Min ${this.fmt(e.minPayment || 0)} ${flowChip} <span class="aggressive-badge">AGGRESSIVE</span>`;
+                }
+                let splitInfo = ''; if (e.interestSplit && e.amount > 0) splitInfo = `(Int: ${this.fmt(e.interestSplit.int)} | Prin: ${this.fmt(e.interestSplit.prin)})`;
+                return `<div class="item-container ${e.locked ? 'locked' : 'debt-row'} ${e.status === 'danger' ? 'underwater' : ''} ${aggClass}"><div class="grid-row cols-debt">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})">${e.locked ? icon('lock') : icon('unlock')}</button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.balance}" onchange="Store.updateItem('${bid}',${e.id},'balance',this.value)"><input type="number" value="${e.apr}" onchange="Store.updateItem('${bid}',${e.id},'apr',this.value)">${amtCell}<div class="action-group"><button class="btn-icon" onclick="OS.openItemSim('${bid}',${e.id})" style="color:var(--warning)">${icon('rocket')}</button><button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">${icon('trash')}</button></div></div><div class="row-meta"><span>${metaText} ${splitInfo}</span><span class="${e.status === 'danger' ? 'meta-danger' : 'meta-highlight'}" style="cursor:pointer" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'debt')">${e.meta || '-'}</span></div></div>`;
+            },
+            renderSavingsRow(bid, e) {
+                const flowInp = e.locked ? `<input type="number" value="${e.amount}" onchange="Store.updateItem('${bid}',${e.id},'amount',this.value)">` : `<div class="weight-input-wrapper"><span class="weight-label">WT</span><input type="number" class="weight-val" value="${e.weight || 1}" min="0" max="10" onchange="Store.updateItem('${bid}',${e.id},'weight',this.value)"></div>`;
+                return `<div class="item-container ${e.isSpillover ? 'spillover' : ''} savings-row"><div class="grid-row cols-savings">${this.renderSort(bid, e.id)}<button class="btn-icon" onclick="Store.toggleLock('${bid}',${e.id})">${e.locked ? icon('lock') : icon('unlock')}</button><input type="text" value="${e.name}" onchange="Store.updateItem('${bid}',${e.id},'name',this.value)"><input type="number" value="${e.saved}" onchange="Store.updateItem('${bid}',${e.id},'saved',this.value)"><input type="number" value="${e.goal}" onchange="Store.updateItem('${bid}',${e.id},'goal',this.value)">${flowInp}<button class="btn-icon" onclick="Store.deleteItem('${bid}',${e.id})">${icon('trash')}</button></div><div class="row-meta"><span>${e.isSpillover ? 'Spillover' : 'Flow'}: ${this.fmt(e.amount)}</span><span class="meta-highlight" style="cursor:pointer" onclick="OS.toggleTime(this, ${e.monthsToGoal}, 'save')">${e.meta || '-'}</span></div></div>`;
+            },
+
+            /* --- BATCH PAYOFF SIMULATOR (DebtFree Pro) --- */
+            openBatchSim(bid) {
+                const id = `batch-sim-${bid}`;
+                if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const totalMin = b.expenses.reduce((s, d) => s + Math.max(25, (parseFloat(d.balance) || 0) * 0.02), 0);
+                if (!b.simSettings) {
+                    const currentTotal = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+                    b.simSettings = { mode: 'budget', val: Math.max(Math.ceil(currentTotal), Math.ceil(totalMin)), strat: 'avalanche', tab: 'bal' };
+                }
+                if (!b.simSettings.tab) b.simSettings.tab = 'bal';
+                this.createWindow(id, 'Payoff Simulator', 'chess', '#f59e0b', () => {
+                    const s = b.simSettings;
+                    const isTime = s.mode === 'time';
+                    const isAgg = b.aggressive === true;
+                    const aggBanner = isAgg ? `<div class="agg-banner">⚡ Aggressive Mode — dotted line shows standard payoff for comparison</div>` : '';
+                    return `
+                        <div class="dfp-wrapper">
+                            <div class="dfp-split">
+                                <div class="dfp-main">
+                                    ${aggBanner}
+                                    <div class="dfp-tabs">
+                                        <button class="dfp-tab ${s.tab === 'bal' ? 'active' : ''}" onclick="OS.switchSimTab('${bid}', 'bal')">Balance</button>
+                                        <button class="dfp-tab ${s.tab === 'vel' ? 'active' : ''}" onclick="OS.switchSimTab('${bid}', 'vel')">Velocity</button>
+                                        <button class="dfp-tab ${s.tab === 'mat' ? 'active' : ''}" onclick="OS.switchSimTab('${bid}', 'mat')">Data Table</button>
+                                    </div>
+                                    <div id="p-bal-${bid}" class="dfp-panel ${s.tab === 'bal' ? 'active' : ''}"><div class="chart-box"><canvas id="c-bal-${bid}"></canvas></div></div>
+                                    <div id="p-vel-${bid}" class="dfp-panel ${s.tab === 'vel' ? 'active' : ''}"><div class="chart-box"><canvas id="c-vel-${bid}"></canvas></div></div>
+                                    <div id="p-mat-${bid}" class="dfp-panel ${s.tab === 'mat' ? 'active' : ''}"><div class="matrix-scroll"><table id="t-mat-${bid}" class="matrix-table"></table></div></div>
+                                </div>
+                                <div class="dfp-sidebar">
+                                    <div class="dfp-label">Optimization Goal</div>
+                                    <div class="dfp-toggle-group">
+                                        <div class="dfp-toggle ${!isTime ? 'active' : ''}" id="t-mode-b-${bid}" onclick="OS.setSimMode('${bid}','budget')">Fix Budget</div>
+                                        <div class="dfp-toggle ${isTime ? 'active' : ''}" id="t-mode-t-${bid}" onclick="OS.setSimMode('${bid}','time')">Fix Date</div>
+                                    </div>
+                                    <div class="dfp-label" id="l-val-${bid}">${isTime ? 'Target Payoff (Months)' : 'Monthly Budget ($)'}</div>
+                                    <input type="number" class="dfp-input" value="${s.val}" id="i-val-${bid}" oninput="OS.debouncedSim('${bid}')">
+                                    <div class="dfp-label">Strategy</div>
+                                    <select id="s-strat-${bid}" class="dfp-select" onchange="OS.runSimUpdate('${bid}')">
+                                        <option value="avalanche" ${s.strat === 'avalanche' ? 'selected' : ''}>Avalanche (High Interest)</option>
+                                        <option value="snowball" ${s.strat === 'snowball' ? 'selected' : ''}>Snowball (Low Balance)</option>
+                                    </select>
+                                    <div class="stat-box"><span class="stat-val" id="st-mo-${bid}">0</span><span class="stat-lbl">Months to Free</span></div>
+                                    <div class="stat-box"><span class="stat-val" style="color:var(--accent)" id="st-pay-${bid}">$0</span><span class="stat-lbl" id="st-paylbl-${bid}">Monthly Payment</span><span class="stat-sub" id="st-paysub-${bid}">—</span></div>
+                                    <div class="stat-box"><span class="stat-val" style="color:var(--success)" id="st-save-${bid}">—</span><span class="stat-lbl">Interest Saved vs Min</span></div>
+                                    <div class="stat-box"><span class="stat-val" id="st-date-${bid}">-</span><span class="stat-lbl">Debt Free Date</span></div>
+                                    <div style="flex:1"></div>
+                                    <button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" onclick="OS.applySim('${bid}')">Commit to Plan</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                setTimeout(() => OS.runSimUpdate(bid), 50);
+            },
+            debouncedSim: Utils.debounce((bid) => OS.runSimUpdate(bid), 250),
+            setSimMode(bid, mode) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                b.simSettings.mode = mode;
+                document.getElementById(`t-mode-b-${bid}`).className = mode === 'budget' ? 'dfp-toggle active' : 'dfp-toggle';
+                document.getElementById(`t-mode-t-${bid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
+                document.getElementById(`l-val-${bid}`).innerText = mode === 'budget' ? 'Monthly Budget ($)' : 'Target Payoff (Months)';
+                const input = document.getElementById(`i-val-${bid}`);
+                if (mode === 'budget') {
+                    const currentTotal = b.expenses.reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+                    const totalMin = b.expenses.reduce((s, d) => s + Math.max(25, (parseFloat(d.balance) || 0) * 0.02), 0);
+                    input.value = Math.max(Math.ceil(currentTotal * 1.1), Math.ceil(totalMin));
+                } else {
+                    input.value = 24;
+                }
+                b.simSettings.val = parseFloat(input.value);
+                OS.runSimUpdate(bid);
+            },
+            switchSimTab(bid, tab) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                if (b && b.simSettings) b.simSettings.tab = tab;
+                ['bal', 'vel', 'mat'].forEach(t => {
+                    const el = document.getElementById(`p-${t}-${bid}`);
+                    if (el) el.classList.toggle('active', t === tab);
+                });
+                document.querySelectorAll(`#win-batch-sim-${bid} .dfp-tab`).forEach((btn, i) => {
+                    const mapping = ['bal', 'vel', 'mat'];
+                    btn.classList.toggle('active', mapping[i] === tab);
+                });
+                const cId = tab === 'bal' ? `c-bal-${bid}` : tab === 'vel' ? `c-vel-${bid}` : null;
+                if (cId && ChartManager.instances[cId]) {
+                    setTimeout(() => ChartManager.instances[cId].resize(), 30);
+                }
+            },
+            runSimUpdate(bid) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const inputEl = document.getElementById(`i-val-${bid}`);
+                if (!inputEl) return;
+                const val = parseFloat(inputEl.value) || 0;
+                const strat = document.getElementById(`s-strat-${bid}`).value;
+                b.simSettings.val = val;
+                b.simSettings.strat = strat;
+                const isAggressive = b.aggressive === true;
+
+                const debtsBase = b.expenses.map(e => {
+                    const bal = parseFloat(e.balance) || 0;
+                    const rate = parseFloat(e.apr) || 0;
+                    const userMin = b.aggressive
+                        ? (parseFloat(e.minPayment) || 0)
+                        : (e.locked ? (parseFloat(e.amount) || 0) : 0);
+                    const calcMin = Math.max(25, bal * 0.02);
+                    const min = e.noMin ? 0 : (userMin > 0 ? userMin : calcMin);
+                    return { id: e.id, name: e.name, balance: bal, rate: rate, min: min };
+                }).filter(d => d.balance > 0);
+
+                if (debtsBase.length === 0) {
+                    document.getElementById(`st-mo-${bid}`).innerText = '—';
+                    document.getElementById(`st-int-${bid}`).innerText = '$0';
+                    document.getElementById(`st-save-${bid}`).innerText = '—';
+                    document.getElementById(`st-date-${bid}`).innerText = 'No debts';
+                    document.getElementById(`t-mat-${bid}`).innerHTML = '<thead><tr><th>No debts to simulate</th></tr></thead>';
+                    if (ChartManager.instances[`c-bal-${bid}`]) ChartManager.destroy(`c-bal-${bid}`);
+                    if (ChartManager.instances[`c-vel-${bid}`]) ChartManager.destroy(`c-vel-${bid}`);
+                    return;
+                }
+
+                const totalBankMin = debtsBase.reduce((s, d) => s + d.min, 0);
+                const resBaseline = DFPEngine.run(JSON.parse(JSON.stringify(debtsBase)), totalBankMin, strat, false);
+
+                let budget = val;
+                if (b.simSettings.mode === 'time') budget = DFPEngine.findBudget(debtsBase, val, strat);
+                budget = Math.max(budget, totalBankMin);
+                const resActual = DFPEngine.run(JSON.parse(JSON.stringify(debtsBase)), budget, strat, false);
+                b.simSettings.lastRes = resActual;
+                b.simSettings.lastBudget = budget;
+
+                const fmtTime = (m) => m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m} mo`;
+                document.getElementById(`st-mo-${bid}`).innerText = fmtTime(resActual.months);
+                const savings = resBaseline.totalInterest - resActual.totalInterest;
+                document.getElementById(`st-save-${bid}`).innerText = savings > 1 ? Utils.fmt(savings) : '—';
+                const d = new Date(); d.setMonth(d.getMonth() + resActual.months);
+                document.getElementById(`st-date-${bid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
+
+                // --- MONTHLY PAYMENT CARD (interest vs principal split across all debts, month 1) ---
+                const m1Interest = debtsBase.reduce((s, d) => s + (d.balance * (d.rate / 100 / 12)), 0);
+                const m1Principal = Math.max(0, budget - m1Interest);
+                document.getElementById(`st-pay-${bid}`).innerText = Utils.fmt(budget);
+                document.getElementById(`st-paylbl-${bid}`).innerText = b.simSettings.mode === 'time' ? 'Monthly Payment (required)' : 'Monthly Payment';
+                document.getElementById(`st-paysub-${bid}`).innerHTML = `<span class="hint-int">Int ${Utils.fmt(m1Interest)}</span> · <span class="hint-prin">Prin ${Utils.fmt(m1Principal)}</span>`;
+
+                // --- DATA TABLE (Matrix) ---
+                let h = '<thead><tr><th>Mo</th>'; debtsBase.forEach(d => h += `<th>${d.name}</th>`); h += '</tr></thead><tbody>';
+                let activeIdx = -1;
+                if (b.payoffPlan && b.payoffPlan.active) activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date());
+                resActual.matrix.slice(0, 60).forEach((r, i) => {
+                    const rowClass = i === activeIdx ? 'matrix-row-current' : '';
+                    h += `<tr class="${rowClass}"><td>${r.month}</td>`;
+                    debtsBase.forEach(d => {
+                        const totalPay = r.pays[d.id] || 0;
+                        const basePay = Math.min(totalPay, d.min);
+                        const extraPay = Math.max(0, totalPay - d.min);
+                        // interest charged this month = balance at start of month * monthly rate
+                        const startBal = (resActual.history[i] && resActual.history[i][d.id]) || 0;
+                        const interestCharged = startBal * (d.rate / 100 / 12);
+                        const deficit = Math.max(0, interestCharged - totalPay);
+                        let cellHtml = '<span class="val-zero">-</span>';
+                        let cls = '';
+                        if (deficit > 0.5) {
+                            // Payment didn't cover interest — balance grew
+                            const payText = totalPay > 0.5 ? Math.round(totalPay) : '<span class="val-zero">0</span>';
+                            cellHtml = `${payText}<span class="pay-deficit" title="Interest exceeded payment; balance grew by this amount">+${Math.round(deficit)}</span>`;
+                            cls = 'val-underwater';
+                        } else if (totalPay > 0) {
+                            if (extraPay > 1) {
+                                cellHtml = `${Math.round(basePay)}<span class="pay-extra">+${Math.round(extraPay)}</span>`;
+                                cls = 'val-rollover';
+                            } else {
+                                cellHtml = `${Math.round(totalPay)}`;
+                            }
+                        }
+                        h += `<td class="${cls}">${cellHtml}</td>`;
+                    });
+                    h += '</tr>';
+                });
+                document.getElementById(`t-mat-${bid}`).innerHTML = h + '</tbody>';
+
+                // --- VELOCITY CHART (per-debt stacked payments per month) ---
+                const velDatasets = [];
+                debtsBase.forEach((d, i) => {
+                    const baseColor = DF_COLORS[i % DF_COLORS.length];
+                    const lightColor = Utils.lighten(baseColor, 40);
+                    if (isAggressive) {
+                        velDatasets.push({ label: d.name + ' (Min)', data: resActual.velocity.map(v => Math.min(v.pays[d.id] || 0, d.min)), backgroundColor: baseColor, stack: 'main', order: 2 });
+                        velDatasets.push({ label: d.name + ' (Extra)', data: resActual.velocity.map(v => Math.max(0, (v.pays[d.id] || 0) - d.min)), backgroundColor: lightColor, stack: 'main', order: 1 });
+                    } else {
+                        velDatasets.push({ label: d.name, data: resActual.velocity.map(v => v.pays[d.id] || 0), backgroundColor: baseColor, stack: 'main', order: 1 });
+                    }
+                });
+                ChartManager.render(`c-vel-${bid}`, 'bar', {
+                    labels: resActual.velocity.map(v => 'Mo ' + v.month),
+                    datasets: velDatasets
+                }, {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { display: false }, stacked: true, ticks: { color: ThemeColors.textMuted, maxRotation: 0, autoSkipPadding: 20 } },
+                        y: { grid: { color: ThemeColors.gridLine }, stacked: true, ticks: { color: ThemeColors.textMuted, callback: (v) => '$' + v } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (c) => { const v = Math.round(c.raw); if (v < 1) return null; return `${c.dataset.label}: ${Utils.fmt(v)}`; } } }
+                    }
+                });
+
+                // --- BALANCE CHART (per-debt balance over time; dotted overlay in aggressive mode) ---
+                const maxMonths = isAggressive ? Math.max(resBaseline.months, resActual.months) : resActual.months;
+                const balDatasets = [];
+                debtsBase.forEach((d, i) => {
+                    const color = DF_COLORS[i % DF_COLORS.length];
+                    if (isAggressive) {
+                        balDatasets.push({ label: d.name + ' (Standard)', data: resBaseline.history.map(h => h[d.id]), borderColor: Utils.hexToRgba(color, 0.55), borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [5, 4], fill: false });
+                        balDatasets.push({ label: d.name + ' (Aggressive)', data: resActual.history.map(h => h[d.id]), borderColor: color, backgroundColor: Utils.hexToRgba(color, 0.1), fill: true, borderWidth: 2, pointRadius: 0, tension: 0.3 });
+                    } else {
+                        balDatasets.push({ label: d.name, data: resActual.history.map(h => h[d.id]), borderColor: color, backgroundColor: Utils.hexToRgba(color, 0.1), fill: true, borderWidth: 2, pointRadius: 0, tension: 0.3 });
+                    }
+                });
+                const labels = Array.from({ length: maxMonths + 1 }, (_, i) => 'Mo ' + i);
+                ChartManager.render(`c-bal-${bid}`, 'line', {
+                    labels: labels,
+                    datasets: balDatasets
+                }, {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: ThemeColors.textMuted, maxRotation: 0, autoSkipPadding: 20 } },
+                        y: { grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted, callback: (v) => '$' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v) } }
+                    },
+                    plugins: {
+                        legend: { display: isAggressive, labels: { color: ThemeColors.textMuted, boxWidth: 12, font: { size: 10 } } },
+                        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${Utils.fmt(c.raw)}` } }
+                    }
+                });
+            },
+            applySim(bid) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                if (!b.simSettings || !b.simSettings.lastRes) return;
+                const res = b.simSettings.lastRes;
+                if (!b.payoffPlan || !b.payoffPlan.originalState) {
+                    let originalState = {};
+                    b.expenses.forEach(e => {
+                        let amt = b.aggressive ? (e.minPayment || e.amount) : e.amount;
+                        originalState[e.id] = { amount: amt, locked: e.locked };
+                    });
+                    b.payoffPlan = { active: true, startDate: new Date().toISOString(), matrix: res.matrix, totalBudget: b.simSettings.lastBudget, originalState: originalState, settings: { ...b.simSettings } };
+                } else {
+                    b.payoffPlan.matrix = res.matrix;
+                    b.payoffPlan.totalBudget = b.simSettings.lastBudget;
+                    b.payoffPlan.settings = { ...b.simSettings };
+                }
+                Store.checkPlans(); Store.save();
+                this.closeWindow(`batch-sim-${bid}`);
+            },
+
+            /* --- SINGLE ITEM SIM --- */
+            openItemSim(bid, iid) {
+                const id = `item-sim-${iid}`;
+                if (document.getElementById(`win-${id}`)) return this.bringToFront(id);
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+                const bal = parseFloat(item.balance) || 0;
+                const bankMin = Math.max(25, bal * 0.02);
+                const defVal = Math.max(parseFloat(item.amount) || 50, Math.ceil(bankMin));
+                item.simSettings = { mode: 'budget', val: defVal };
+                this.createWindow(id, `Single Payoff: ${item.name}`, 'rocket', '#f59e0b', () => {
+                    const s = item.simSettings;
+                    const isTime = s.mode === 'time';
+                    const isAgg = b.aggressive === true;
+                    const aggBanner = isAgg ? `<div class="agg-banner">⚡ Aggressive Mode — dotted line shows standard payoff for comparison</div>` : '';
+                    return `
+                        <div class="dfp-wrapper">
+                            <div class="dfp-split">
+                                <div class="dfp-main">
+                                    ${aggBanner}
+                                    <div class="dfp-tabs"><button class="dfp-tab active">Balance Chart</button></div>
+                                    <div class="dfp-panel active"><div class="chart-box"><canvas id="c-ibal-${iid}"></canvas></div></div>
+                                </div>
+                                <div class="dfp-sidebar">
+                                    <div class="dfp-label">Optimization Goal</div>
+                                    <div class="dfp-toggle-group">
+                                        <div class="dfp-toggle ${!isTime ? 'active' : ''}" id="t-imode-b-${iid}" onclick="OS.setItemSimMode('${bid}',${iid},'budget')">Fix Budget</div>
+                                        <div class="dfp-toggle ${isTime ? 'active' : ''}" id="t-imode-t-${iid}" onclick="OS.setItemSimMode('${bid}',${iid},'time')">Fix Date</div>
+                                    </div>
+                                    <div class="dfp-label" id="l-ival-${iid}">${isTime ? 'Target Payoff (Months)' : 'Monthly Payment ($)'}</div>
+                                    <input type="number" class="dfp-input" value="${s.val}" id="i-ival-${iid}" oninput="OS.debouncedItemSim('${bid}',${iid})">
+                                    <div class="stat-box"><span class="stat-val" id="ist-mo-${iid}">0</span><span class="stat-lbl">Months to Free</span></div>
+                                    <div class="stat-box"><span class="stat-val" style="color:var(--accent)" id="ist-pay-${iid}">$0</span><span class="stat-lbl" id="ist-paylbl-${iid}">Monthly Payment</span><span class="stat-sub" id="ist-paysub-${iid}">—</span></div>
+                                    <div class="stat-box"><span class="stat-val" style="color:var(--success)" id="ist-save-${iid}">—</span><span class="stat-lbl">Interest Saved vs Min</span></div>
+                                    <div class="stat-box"><span class="stat-val" id="ist-date-${iid}">-</span><span class="stat-lbl">Free Date</span></div>
+                                    <div style="flex:1"></div>
+                                    <button class="btn-action" style="background:var(--success); color:#000; font-weight:bold;" onclick="OS.applyItemSim('${bid}',${iid})">Apply Payment</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                setTimeout(() => OS.runItemSimUpdate(bid, iid), 50);
+            },
+            debouncedItemSim: Utils.debounce((bid, iid) => OS.runItemSimUpdate(bid, iid), 250),
+            setItemSimMode(bid, iid, mode) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+                item.simSettings.mode = mode;
+                document.getElementById(`t-imode-b-${iid}`).className = mode === 'budget' ? 'dfp-toggle active' : 'dfp-toggle';
+                document.getElementById(`t-imode-t-${iid}`).className = mode === 'time' ? 'dfp-toggle active' : 'dfp-toggle';
+                document.getElementById(`l-ival-${iid}`).innerText = mode === 'budget' ? 'Monthly Payment ($)' : 'Target Payoff (Months)';
+                const input = document.getElementById(`i-ival-${iid}`);
+                if (mode === 'budget') {
+                    const bankMin = Math.max(25, (parseFloat(item.balance) || 0) * 0.02);
+                    input.value = Math.max(parseFloat(item.amount) || 50, Math.ceil(bankMin));
+                } else {
+                    input.value = 12;
+                }
+                OS.runItemSimUpdate(bid, iid);
+            },
+            runItemSimUpdate(bid, iid) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+                const inputEl = document.getElementById(`i-ival-${iid}`);
+                if (!inputEl) return;
+                const val = parseFloat(inputEl.value) || 0;
+                item.simSettings.val = val;
+                const isAggressive = b.aggressive === true;
+
+                const bal = parseFloat(item.balance) || 0;
+                const userMin = b.aggressive
+                    ? (parseFloat(item.minPayment) || 0)
+                    : (item.locked ? (parseFloat(item.amount) || 0) : 0);
+                const calcMin = Math.max(25, bal * 0.02);
+                const bankMin = item.noMin ? 0 : (userMin > 0 ? userMin : calcMin);
+                const debtsBase = [{ id: item.id, name: item.name, balance: bal, rate: parseFloat(item.apr) || 0, min: bankMin }];
+
+                if (bal <= 0) {
+                    document.getElementById(`ist-mo-${iid}`).innerText = '—';
+                    document.getElementById(`ist-int-${iid}`).innerText = '$0';
+                    document.getElementById(`ist-save-${iid}`).innerText = '—';
+                    document.getElementById(`ist-date-${iid}`).innerText = 'Paid off';
+                    if (ChartManager.instances[`c-ibal-${iid}`]) ChartManager.destroy(`c-ibal-${iid}`);
+                    return;
+                }
+
+                const resBaseline = DFPEngine.run(JSON.parse(JSON.stringify(debtsBase)), bankMin, 'avalanche', false);
+                let budget = val;
+                if (item.simSettings.mode === 'time') budget = DFPEngine.findBudget(debtsBase, val, 'avalanche');
+                budget = Math.max(budget, bankMin);
+                const resActual = DFPEngine.run(JSON.parse(JSON.stringify(debtsBase)), budget, 'avalanche', false);
+                item.simSettings.lastRes = resActual;
+                item.simSettings.lastBudget = budget;
+
+                const fmtTime = (m) => m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m} mo`;
+                document.getElementById(`ist-mo-${iid}`).innerText = fmtTime(resActual.months);
+                const savings = resBaseline.totalInterest - resActual.totalInterest;
+                document.getElementById(`ist-save-${iid}`).innerText = savings > 1 ? Utils.fmt(savings) : '—';
+                const d = new Date(); d.setMonth(d.getMonth() + resActual.months);
+                document.getElementById(`ist-date-${iid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
+
+                // --- MONTHLY PAYMENT CARD ---
+                const m1Interest = bal * ((parseFloat(item.apr) || 0) / 100 / 12);
+                const m1Principal = Math.max(0, budget - m1Interest);
+                document.getElementById(`ist-pay-${iid}`).innerText = Utils.fmt(budget);
+                document.getElementById(`ist-paylbl-${iid}`).innerText = item.simSettings.mode === 'time' ? 'Monthly Payment (required)' : 'Monthly Payment';
+                document.getElementById(`ist-paysub-${iid}`).innerHTML = `<span class="hint-int">Int ${Utils.fmt(m1Interest)}</span> · <span class="hint-prin">Prin ${Utils.fmt(m1Principal)}</span>`;
+
+                const maxMonths = isAggressive ? Math.max(resBaseline.months, resActual.months) : resActual.months;
+                const labels = Array.from({ length: maxMonths + 1 }, (_, i) => 'Mo ' + i);
+                const color = '#f59e0b';
+                const datasets = [];
+                if (isAggressive) {
+                    datasets.push({ label: 'Standard', data: resBaseline.history.map(h => h[item.id] || 0), borderColor: Utils.hexToRgba(color, 0.55), borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [5, 4], fill: false });
+                    datasets.push({ label: 'Aggressive', data: resActual.history.map(h => h[item.id] || 0), borderColor: color, backgroundColor: Utils.hexToRgba(color, 0.12), fill: true, pointRadius: 0, borderWidth: 2, tension: 0.3 });
+                } else {
+                    datasets.push({ label: 'Projected', data: resActual.history.map(h => h[item.id] || 0), borderColor: color, backgroundColor: Utils.hexToRgba(color, 0.12), fill: true, pointRadius: 0, borderWidth: 2, tension: 0.3 });
+                }
+                ChartManager.render(`c-ibal-${iid}`, 'line', {
+                    labels: labels,
+                    datasets: datasets
+                }, {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: ThemeColors.textMuted, maxRotation: 0, autoSkipPadding: 20 } },
+                        y: { grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted, callback: (v) => '$' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v) } }
+                    },
+                    plugins: {
+                        legend: { display: isAggressive, labels: { color: ThemeColors.textMuted, boxWidth: 12, font: { size: 11 } } },
+                        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${Utils.fmt(c.raw)}` } }
+                    }
+                });
+            },
+            applyItemSim(bid, iid) {
+                const b = Store.data.buckets.find(x => x.id === bid);
+                const item = b.expenses.find(x => x.id === iid);
+                if (!item.simSettings || !item.simSettings.lastRes) return;
+                item.amount = item.simSettings.lastBudget;
+                item.locked = true;
+                Store.save();
+                this.closeWindow(`item-sim-${iid}`);
+            },
+
+            /* --- ANALYTICS --- */
+            openAnalytics() {
+                const id = 'analytics';
+                if (document.getElementById(`win-${id}`)) return this.toggleWindow(id);
+                this.createWindow(id, 'Analytics', 'pie', '#fbbf24', () => {
+                    // Gather debt stats
+                    let totalDebt = 0, totalDebtPay = 0, weightedApr = 0;
+                    const activeDebts = [];
+                    Store.data.buckets.forEach(b => {
+                        if (b.type !== 'debt') return;
+                        b.expenses.forEach(e => {
+                            const bal = parseFloat(e.balance) || 0;
+                            if (bal > 0) {
+                                activeDebts.push({ id: `${b.id}-${e.id}`, name: e.name, balance: bal, rate: parseFloat(e.apr) || 0, min: parseFloat(e.amount) || 0 });
+                                totalDebt += bal;
+                                totalDebtPay += parseFloat(e.amount) || 0;
+                                weightedApr += bal * (parseFloat(e.apr) || 0);
+                            }
+                        });
+                    });
+                    const avgApr = totalDebt > 0 ? (weightedApr / totalDebt) : 0;
+                    let estMonths = 0;
+                    if (activeDebts.length > 0 && totalDebtPay > 0) {
+                        const sim = DFPEngine.run(JSON.parse(JSON.stringify(activeDebts)), totalDebtPay, 'avalanche', true);
+                        estMonths = sim.months;
+                    }
+                    const fmtTime = (m) => (!m || m >= 600) ? '—' : (m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m}mo`);
+
+                    // Gather savings goals
+                    const goals = [];
+                    Store.data.buckets.forEach(b => {
+                        if (b.type !== 'savings') return;
+                        b.expenses.forEach(e => {
+                            const saved = parseFloat(e.saved) || 0;
+                            const goal = parseFloat(e.goal) || 0;
+                            if (goal > 0) goals.push({ name: e.name, saved, goal, pct: Math.min(100, (saved / goal) * 100), monthly: parseFloat(e.amount) || 0 });
+                        });
+                    });
+
+                    const goalsHtml = goals.length === 0
+                        ? '<div class="an-empty">No savings goals with a target set</div>'
+                        : goals.map(g => {
+                            const remaining = Math.max(0, g.goal - g.saved);
+                            const monthsToGoal = g.monthly > 0 && remaining > 0 ? Math.ceil(remaining / g.monthly) : null;
+                            const pctLabel = `${Math.round(g.pct)}% · ${Utils.fmt(g.saved)} / ${Utils.fmt(g.goal)}${monthsToGoal ? ` · ${monthsToGoal}mo` : ''}`;
+                            return `<div class="an-goal-row"><span class="an-goal-name">${g.name}</span><div class="an-goal-bar"><div class="an-goal-fill ${g.pct >= 100 ? 'done' : ''}" style="width:${g.pct}%"></div></div><span class="an-goal-pct">${pctLabel}</span></div>`;
+                        }).join('');
+
+                    return `
+                        <div class="analytics-body">
+                            <div class="an-cards">
+                                <div class="an-card" style="border-left-color:var(--success);"><div class="an-label">Income</div><div class="an-value">${Utils.fmt(Store.totalIncome)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--danger);"><div class="an-label">Fixed</div><div class="an-value">${Utils.fmt(Store.lockedTotal)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--accent);"><div class="an-label">Flow</div><div class="an-value">${Utils.fmt(Store.availableFlow)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--savings);"><div class="an-label">Saved</div><div class="an-value">${Utils.fmt(Store.totalSaved)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--debt);"><div class="an-label">Total Debt</div><div class="an-value">${Utils.fmt(totalDebt)}</div></div>
+                            </div>
+                            <div class="an-row">
+                                <div class="an-panel">
+                                    <div class="an-panel-title">Monthly Flow</div>
+                                    <div class="an-panel-chart"><canvas id="chart-flow"></canvas></div>
+                                </div>
+                                <div class="an-panel">
+                                    <div class="an-panel-title">Debt Overview</div>
+                                    <div class="an-debt-stats">
+                                        <div class="an-debt-stat"><div class="n">${activeDebts.length}</div><div class="l">Active Debts</div></div>
+                                        <div class="an-debt-stat"><div class="n">${avgApr.toFixed(2)}%</div><div class="l">Avg APR (weighted)</div></div>
+                                        <div class="an-debt-stat"><div class="n">${Utils.fmt(totalDebtPay)}</div><div class="l">Monthly Payoff</div></div>
+                                        <div class="an-debt-stat"><div class="n">${fmtTime(estMonths)}</div><div class="l">Est. Debt-Free</div></div>
+                                    </div>
+                                    <div class="an-panel-chart"><canvas id="chart-debt"></canvas></div>
+                                </div>
+                            </div>
+                            <div class="an-panel" style="min-height:220px;">
+                                <div class="an-panel-title">Bucket Breakdown</div>
+                                <div class="an-panel-chart"><canvas id="chart-buckets"></canvas></div>
+                            </div>
+                            <div class="an-panel">
+                                <div class="an-panel-title">Savings Goals</div>
+                                ${goalsHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+                this.windows[id].refresh = () => OS.renderCharts();
+                setTimeout(() => this.renderCharts(), 50);
+            },
+            openSettings() {
+                const id = 'settings';
+                if (document.getElementById(`win-${id}`)) return this.toggleWindow(id);
+
+                this.createWindow(id, 'Wallet', 'wallet', '#cbd5e1', () => {
+                    const bgOn = Store.getSetting('bgAnim');
+                    const lightOn = Store.getSetting('lightTheme');
+                    const incHtml = Store.data.incomes.map((inc, i) =>
+                        `<div class="income-row"><input type="number" value="${inc}" onchange="Store.data.incomes[${i}]=this.value; Store.save();"><button class="btn-icon" style="color:var(--danger)" onclick="Store.data.incomes.splice(${i},1); Store.save();">${icon('trash')}</button></div>`
+                    ).join('');
+                    return `
+                        <div class="settings-section">
+                            <div class="dash-label">Income Streams</div>
+                            ${incHtml}
+                            <button class="btn-compact" onclick="Store.data.incomes.push(0); Store.save();">+ Add Source</button>
+                        </div>
+                        <div class="settings-section">
+                            <div class="dash-label">Appearance</div>
+                            <div class="toggle-row">
+                                <span>Light Theme</span>
+                                <div class="toggle-switch ${lightOn ? 'on' : ''}" onclick="Store.toggleSetting('lightTheme')"></div>
+                            </div>
+                            <div class="toggle-row">
+                                <span>Background Animation</span>
+                                <div class="toggle-switch ${bgOn ? 'on' : ''}" onclick="Store.toggleSetting('bgAnim')"></div>
+                            </div>
+                        </div>
+                        <div class="settings-section">
+                            <div class="dash-label">Data</div>
+                            <div class="btn-row">
+                                <button class="btn-compact" onclick="Store.exportData()">Export</button>
+                                <button class="btn-compact" onclick="document.getElementById('imp-file').click()">Import</button>
+                                <input type="file" id="imp-file" style="display:none" onchange="Store.importData(this)">
+                            </div>
+                        </div>
+                        <div style="margin-top:auto;">
+                            <button class="btn-compact danger" style="width:100%;" onclick="if(confirm('Reset everything? This wipes all buckets, debts, and layout.')){localStorage.clear(); location.reload();}">Factory Reset</button>
+                        </div>
+                    `;
+                });
+            },
+            createBucketPrompt() { const id = 'new_bucket'; if (document.getElementById(`win-${id}`)) return this.toggleWindow(id); const icons = ['folder', 'home', 'car', 'food', 'bolt', 'mobile', 'heart', 'game', 'plane', 'cart', 'shirt', 'grad', 'pig', 'chart', 'gift', 'baby', 'paw', 'card']; const grid = icons.map(ic => `<div class="icon-option ${ic === 'folder' ? 'selected' : ''}" onclick="OS.selectIcon(this,'${ic}','${id}')">${icon(ic)}</div>`).join(''); this.createWindow(id, 'New Project', 'plus', '#fff', () => `<input type="hidden" id="nb-type" value="expense"><input type="hidden" id="nb-icon-${id}" value="folder"><div class="type-selector"><div class="type-card selected" onclick="OS.selectType(this,'expense')">${icon('file')}<div>Expense</div></div><div class="type-card" onclick="OS.selectType(this,'debt')">${icon('card')}<div>Debt</div></div><div class="type-card" onclick="OS.selectType(this,'savings')">${icon('pig')}<div>Savings</div></div></div><label style="font-size:0.8rem; opacity:0.7;">Name</label><input id="nb-name" placeholder="Project Name..." style="background:rgba(255,255,255,0.05); padding:8px; margin-bottom:10px;"><label style="font-size:0.8rem; opacity:0.7;">Icon</label><div class="icon-grid">${grid}</div><label style="font-size:0.8rem; opacity:0.7;">Color Tag</label><input type="color" id="nb-color" value="#38bdf8" style="height:40px; margin-bottom:10px;"><button class="btn-action" onclick="const type=document.getElementById('nb-type').value; const icon=document.getElementById('nb-icon-${id}').value; const newId=Store.addBucket(document.getElementById('nb-name').value||'New', document.getElementById('nb-color').value, icon, 5, type); OS.closeWindow('${id}'); OS.toggleWindow(newId);">Create</button>`); },
+            selectType(el, t) { document.getElementById('nb-type').value = t; document.querySelectorAll('.type-card').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
+            selectIcon(el, i, id) { document.getElementById(`nb-icon-${id}`).value = i; document.querySelectorAll(`#win-${id} .icon-option`).forEach(x => x.classList.remove('selected')); el.classList.add('selected'); },
+            renderCharts() {
+                const ctxFlow = document.getElementById('chart-flow');
+                const ctxBuckets = document.getElementById('chart-buckets');
+                const ctxDebt = document.getElementById('chart-debt');
+
+                if (ctxFlow) {
+                    ChartManager.render('chart-flow', 'doughnut', {
+                        labels: ['Fixed', 'Flow'],
+                        datasets: [{ data: [Store.lockedTotal, Store.availableFlow], backgroundColor: ['#f87171', '#38bdf8'], borderWidth: 0 }]
+                    }, {
+                        responsive: true, maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: { legend: { position: 'bottom', labels: { color: ThemeColors.textMuted, boxWidth: 12, font: { size: 11 } } } }
+                    });
+                }
+
+                if (ctxBuckets) {
+                    const labels = [], dataFixed = [], dataFlow = [];
+                    Store.data.buckets.forEach(b => {
+                        const total = b.expenses.reduce((s, e) => s + Store.getMonthly(e), 0);
+                        const pct = Store.totalIncome ? Math.round((total / Store.totalIncome) * 100) : 0;
+                        labels.push(`${b.name}: $${Math.round(total)} (${pct}%)`);
+                        let fixed = 0; let flow = 0;
+                        b.expenses.forEach(e => { if (e.locked) fixed += Store.getMonthly(e); else flow += parseFloat(e.amount) || 0; });
+                        dataFixed.push(fixed); dataFlow.push(flow);
+                    });
+                    ChartManager.render('chart-buckets', 'bar', {
+                        labels: labels,
+                        datasets: [
+                            { label: 'Fixed', data: dataFixed, backgroundColor: '#f87171', borderRadius: 4, stack: '0' },
+                            { label: 'Flow', data: dataFlow, backgroundColor: '#38bdf8', borderRadius: 4, stack: '0' }
+                        ]
+                    }, {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: {
+                            y: { stacked: true, beginAtZero: true, grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted } },
+                            x: { stacked: true, grid: { display: false }, ticks: { color: ThemeColors.textMuted } }
+                        },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => { let total = 0; c.chart.data.datasets.forEach(d => total += d.data[c.dataIndex]); const pct = total > 0 ? Math.round((c.raw / total) * 100) : 0; return `${c.dataset.label}: $${c.raw} (${pct}%)`; } } } }
+                    });
+                }
+
+                if (ctxDebt) {
+                    const activeDebts = [];
+                    Store.data.buckets.forEach(b => {
+                        if (b.type !== 'debt') return;
+                        b.expenses.forEach(e => {
+                            const bal = parseFloat(e.balance) || 0;
+                            if (bal > 0) activeDebts.push({ id: e.id, name: e.name, balance: bal, rate: parseFloat(e.apr) || 0, min: parseFloat(e.amount) || 0 });
+                        });
+                    });
+                    const totalPay = activeDebts.reduce((s, d) => s + d.min, 0);
+                    if (activeDebts.length > 0 && totalPay > 0) {
+                        const res = DFPEngine.run(JSON.parse(JSON.stringify(activeDebts)), totalPay, 'avalanche', false);
+                        const totalBal = res.history.map(h => Object.values(h).reduce((s, v) => s + v, 0));
+                        const labels = totalBal.map((_, i) => i);
+                        ChartManager.render('chart-debt', 'line', {
+                            labels: labels,
+                            datasets: [{ label: 'Total Debt', data: totalBal, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.12)', fill: true, borderWidth: 2, pointRadius: 0, tension: 0.3 }]
+                        }, {
+                            responsive: true, maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { title: (c) => `Month ${c[0].label}`, label: (c) => `Total Debt: ${Utils.fmt(c.raw)}` } }
+                            },
+                            scales: {
+                                y: { grid: { color: ThemeColors.gridLine }, ticks: { color: ThemeColors.textMuted, callback: (v) => '$' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v) } },
+                                x: { grid: { display: false }, ticks: { color: ThemeColors.textMuted, maxRotation: 0, autoSkipPadding: 20 } }
+                            }
+                        });
+                    } else {
+                        if (ChartManager.instances['chart-debt']) ChartManager.destroy('chart-debt');
+                        const ctx = ctxDebt.getContext('2d');
+                        ctx.clearRect(0, 0, ctxDebt.width, ctxDebt.height);
+                        ctx.fillStyle = ThemeColors.textMuted;
+                        ctx.font = '12px ' + getComputedStyle(document.body).getPropertyValue('--font');
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('No active debts to project', ctxDebt.width / 2, ctxDebt.height / 2);
+                    }
+                }
+            },
+            createWindow(id, title, iconn, color, gen) {
+                this.zIndex++; const w = document.createElement('div'); w.id = `win-${id}`; w.className = 'window active'; w.style.zIndex = this.zIndex;
+
+                if (!Store.data.layout) Store.data.layout = {};
+                const layout = Store.data.layout[id];
+
+                let top = layout ? layout.y : (window.innerHeight / 2 - 200 + Math.random() * 40); if (top < 0) top = 0;
+                if (layout) { w.style.left = layout.x + 'px'; w.style.top = top + 'px'; w.style.width = layout.w + 'px'; w.style.height = layout.h + 'px'; }
+                else { w.style.left = (window.innerWidth / 2 - 340 + Math.random() * 40) + 'px'; w.style.top = top + 'px'; }
+                w.style.setProperty('--win-accent', color);
+                w.innerHTML = `<div class="win-header" onmousedown="OS.startDrag(event,'${id}')"><div class="win-title">${icon(iconn)} ${title}</div><div class="win-controls" style="display:flex; gap:4px;"><button class="win-btn" onclick="OS.minimize('${id}')">_</button><button class="win-btn" onclick="OS.closeWindow('${id}')" style="font-size: 14px; line-height: 1;">×</button></div></div><div class="win-body" id="body-${id}"></div><div class="resize-handle" onmousedown="OS.startResize(event,'${id}')"></div>`;
+                w.onmousedown = () => this.bringToFront(id); document.getElementById('desktop').appendChild(w); this.windows[id] = { gen }; this.renderContent(id); this.renderDock();
+            },
+            renderContent(id) {
+                if (!this.windows[id]) return;
+                document.getElementById(`body-${id}`).innerHTML = this.windows[id].gen();
+                if (id === 'analytics') setTimeout(() => this.renderCharts(), 50);
+                else if (id.startsWith('batch-sim-')) setTimeout(() => OS.runSimUpdate(id.replace('batch-sim-', '')), 50);
+                else if (id.startsWith('item-sim-')) {
+                    const iid = id.replace('item-sim-', '');
+                    for (const b of Store.data.buckets) {
+                        if (b.expenses.some(e => String(e.id) === iid)) { setTimeout(() => OS.runItemSimUpdate(b.id, parseInt(iid)), 50); break; }
+                    }
+                }
+            },
+            refreshAll() { Object.keys(this.windows).forEach(id => this.renderContent(id)); },
+            closeWindow(id) {
+                const w = document.getElementById(`win-${id}`);
+                if (w) w.remove();
+                delete this.windows[id];
+
+                if (id.startsWith('batch-sim-')) {
+                    ChartManager.destroy(`c-vel-${id.replace('batch-sim-', '')}`);
+                    ChartManager.destroy(`c-bal-${id.replace('batch-sim-', '')}`);
+                } else if (id.startsWith('item-sim-')) {
+                    ChartManager.destroy(`c-ibal-${id.replace('item-sim-', '')}`);
+                } else if (id === 'analytics') {
+                    ChartManager.destroy('chart-flow');
+                    ChartManager.destroy('chart-buckets');
+                    ChartManager.destroy('chart-debt');
+                }
+
+                this.renderDock();
+            },
+            minimize(id) { document.getElementById(`win-${id}`).style.display = 'none'; this.renderDock(); },
+            bringToFront(id) {
+                const w = document.getElementById(`win-${id}`);
+                if (!w) return;
+                w.style.display = 'flex';
+                w.style.zIndex = ++this.zIndex;
+                document.querySelectorAll('.window').forEach(x => x.classList.remove('active'));
+                w.classList.add('active');
+            },
+            drag: { active: false, el: null, offX: 0, offY: 0, mode: null },
+            startDrag(e, id) { if (e.target.tagName.toLowerCase() === 'button' || e.target.closest('.win-btn')) return; const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX - el.offsetLeft, offY: e.clientY - el.offsetTop, mode: 'move' }; document.body.classList.add('is-dragging'); this.bringToFront(id); },
+            startResize(e, id) { e.stopPropagation(); const el = document.getElementById(`win-${id}`); this.drag = { active: true, el: el, offX: e.clientX, offY: e.clientY, w: el.offsetWidth, h: el.offsetHeight, mode: 'size' }; document.body.classList.add('is-dragging'); this.bringToFront(id); },
+            onDrag(e) { if (!this.drag.active) return; e.preventDefault(); const d = this.drag; if (d.mode === 'move') { d.el.style.left = (e.clientX - d.offX) + 'px'; d.el.style.top = Math.max(0, e.clientY - d.offY) + 'px'; } if (d.mode === 'size') { let newWidth = d.w + (e.clientX - d.offX); let newHeight = d.h + (e.clientY - d.offY); if (newWidth < 550) newWidth = 550; if (newHeight < 300) newHeight = 300; d.el.style.width = newWidth + 'px'; d.el.style.height = newHeight + 'px'; } },
+            endDrag() { if (this.drag.active && this.drag.el) { const id = this.drag.el.id.replace('win-', ''); const el = this.drag.el; Store.updateWindowLayout(id, el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight); if (this.windows[id] && this.windows[id].refresh) this.windows[id].refresh(); } this.drag.active = false; document.body.classList.remove('is-dragging'); }
+        };
+        const Background = {
+            stars: [],
+            animating: true,
+            init() {
+                const c = document.getElementById('space-canvas');
+                this.c = c;
+                this.ctx = c.getContext('2d');
+                const resize = () => {
+                    this.w = c.width = window.innerWidth;
+                    this.h = c.height = window.innerHeight;
+                    if (!this.animating) this.render();
+                };
+                window.addEventListener('resize', resize);
+                resize();
+                for (let i = 0; i < 100; i++) this.stars.push({ x: Math.random() * this.w, y: Math.random() * this.h, s: Math.random() * 2, v: Math.random() * 0.3 + 0.1 });
+                this.animating = Store.getSetting('bgAnim');
+                this.loop();
+            },
+            render() {
+                const styles = getComputedStyle(document.body);
+                const bg = styles.getPropertyValue('--bg-dark').trim() || '#0f172a';
+                const star = styles.getPropertyValue('--star-color').trim() || '#fff';
+                this.ctx.fillStyle = bg;
+                this.ctx.fillRect(0, 0, this.w, this.h);
+                this.ctx.fillStyle = star;
+                this.stars.forEach(s => {
+                    if (this.animating) {
+                        s.y -= s.v;
+                        if (s.y < 0) s.y = this.h;
+                        this.ctx.globalAlpha = Math.random() * 0.5 + 0.2;
+                    } else {
+                        this.ctx.globalAlpha = 0.35;
+                    }
+                    this.ctx.beginPath();
+                    this.ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2);
+                    this.ctx.fill();
+                });
+            },
+            loop() {
+                this.render();
+                if (this.animating) requestAnimationFrame(() => this.loop());
+            },
+            setAnimating(on) {
+                const wasOn = this.animating;
+                this.animating = on;
+                if (!wasOn && on) this.loop();
+                else if (!on) this.render();
+            },
+            repaint() {
+                if (!this.animating) this.render();
+            }
+        };
+        OS.init();
+    </script>
+
+    <script>
+        var _paq = window._paq = window._paq || [];
+        /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
+        _paq.push(["setCookieDomain", "*.stroh.io"]);
+        _paq.push(['trackPageView']);
+        _paq.push(['enableLinkTracking']);
+        (function() {
+            var u="//analytics.stroh.io/";
+            _paq.push(['setTrackerUrl', u+'matomo.php']);
+            _paq.push(['setSiteId', '1']);
+            var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+            g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+        })();
+        </script>
+        <noscript><p><img src="//analytics.stroh.io/matomo.php?idsite=1&amp;rec=1" style="border:0;" alt=""></p></noscript>
+
+</body>
+
+</html>
