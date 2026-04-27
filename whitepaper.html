@@ -4,68 +4,96 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>White Paper: The budgetOS Algorithmic Framework by Jon Stroh</title>
+    <title>budgetOS: Master Technical Architecture</title>
     <style>
         :root {
             --primary: #0f172a;
-            --accent: #3b82f6;
+            --accent: #38bdf8;
             --text: #334155;
             --bg: #ffffff;
+            --code-bg: #f8fafc;
+            --border: #e2e8f0;
         }
 
         body {
-            font-family: 'Georgia', 'Times New Roman', serif;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             line-height: 1.6;
             color: var(--text);
-            max-width: 800px;
+            max-width: 900px;
             margin: 0 auto;
             padding: 40px;
+            background: #f1f5f9;
+        }
+
+        /* --- UI Controls --- */
+        #ui-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            background: var(--accent);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        /* --- Paper Layout --- */
+        #paper-content {
             background: var(--bg);
+            padding: 60px 80px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            border-radius: 4px;
         }
 
-        /* --- HEADER --- */
-        header {
-            border-bottom: 2px solid var(--primary);
-            padding-bottom: 20px;
-            margin-bottom: 40px;
-        }
-
+        /* --- Typography --- */
         h1 {
-            font-family: 'Helvetica Neue', sans-serif;
             font-size: 2.5rem;
             color: var(--primary);
-            margin-bottom: 5px;
+            margin-bottom: 10px;
+            line-height: 1.2;
             letter-spacing: -0.5px;
         }
 
         .subtitle {
-            font-family: 'Helvetica Neue', sans-serif;
-            font-size: 1.1rem;
+            font-size: 1.2rem;
             color: #64748b;
+            margin-bottom: 40px;
+            border-bottom: 3px solid var(--accent);
+            padding-bottom: 20px;
             font-weight: 300;
         }
 
-        .meta {
-            font-size: 0.9rem;
-            color: #94a3b8;
-            margin-top: 10px;
-        }
-
-        /* --- CONTENT --- */
         h2 {
-            font-family: 'Helvetica Neue', sans-serif;
-            font-size: 1.5rem;
+            font-size: 1.6rem;
             color: var(--primary);
-            border-bottom: 1px solid #e2e8f0;
+            margin-top: 50px;
+            border-bottom: 1px solid var(--border);
             padding-bottom: 10px;
-            margin-top: 40px;
         }
 
         h3 {
-            font-family: 'Helvetica Neue', sans-serif;
-            font-size: 1.1rem;
+            font-size: 1.15rem;
             color: #475569;
-            margin-top: 25px;
+            margin-top: 30px;
+            margin-bottom: 10px;
+            font-weight: 700;
         }
 
         p {
@@ -73,85 +101,134 @@
             text-align: justify;
         }
 
-        ul {
+        ul,
+        ol {
             margin-bottom: 20px;
+            padding-left: 25px;
         }
 
         li {
             margin-bottom: 8px;
         }
 
-        /* --- EQUATIONS --- */
+        /* --- Technical Blocks --- */
         .equation-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
+            background: var(--code-bg);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent);
+            border-radius: 4px;
             padding: 20px;
-            margin: 20px 0;
-            font-family: 'Times New Roman', serif;
+            margin: 25px 0;
+            font-family: 'Cambria', 'Times New Roman', serif;
             font-style: italic;
             text-align: center;
-            font-size: 1.2rem;
+            font-size: 1.25rem;
             overflow-x: auto;
         }
 
         .variable-list {
             font-size: 0.9rem;
-            background: #f1f5f9;
-            padding: 15px;
+            background: var(--code-bg);
+            padding: 20px;
             border-radius: 6px;
+            border: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 10px 20px;
         }
 
         .variable-list dt {
             font-weight: bold;
-            float: left;
-            clear: left;
-            width: 60px;
+            color: var(--primary);
+            text-align: right;
+            font-family: 'Courier New', monospace;
         }
 
         .variable-list dd {
-            margin-left: 70px;
-            margin-bottom: 5px;
+            margin: 0;
         }
 
-        /* --- UI ELEMENTS --- */
-        .btn-print {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 10px 20px;
-            background: var(--accent);
-            color: white;
-            border: none;
+        pre {
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 15px;
             border-radius: 6px;
-            cursor: pointer;
-            font-family: sans-serif;
-            font-weight: bold;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
         }
 
-        .btn-print:hover {
-            background: #2563eb;
+        .diagram {
+            border: 1px dashed #cbd5e1;
+            background: #f1f5f9;
+            padding: 15px;
+            text-align: center;
+            font-style: italic;
+            color: #64748b;
+            margin: 20px 0;
+            font-size: 0.9rem;
         }
 
-        /* --- PRINT STYLES --- */
+        .note {
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+
+        /* --- Footer --- */
+        .footer {
+            margin-top: 80px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        /* --- Print/PDF Overrides --- */
         @media print {
+            @page {
+                margin: 2cm;
+            }
+
             body {
+                background: white;
                 padding: 0;
+                font-size: 12pt;
+            }
+
+            #paper-content {
+                box-shadow: none;
+                padding: 0;
+                width: 100%;
                 max-width: 100%;
             }
 
-            .btn-print {
-                display: none;
+            #ui-controls {
+                display: none !important;
             }
 
-            .equation-box {
-                border: 1px solid #ccc;
-                break-inside: avoid;
+            h1 {
+                font-size: 24pt;
             }
 
             h2 {
-                break-after: avoid;
+                font-size: 18pt;
+                page-break-before: auto;
+            }
+
+            h3 {
+                font-size: 14pt;
+            }
+
+            pre,
+            .equation-box {
+                page-break-inside: avoid;
+                border: 1px solid #ccc;
+            }
+
+            a {
+                text-decoration: none;
+                color: black;
             }
         }
     </style>
@@ -159,141 +236,221 @@
 
 <body>
 
-    <button type="button" class="btn-print" onclick="window.print()">Download as PDF</button>
+    <div id="ui-controls">
+        <button type="button" class="btn" onclick="window.print()">
+            <svg style="width:16px;height:16px;fill:currentColor" viewBox="0 0 24 24">
+                <path
+                    d="M19 8h-1V3H6v5H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zM8 5h8v3H8V5zm8 12v2H8v-4h8v2zm2-2v-2H6v2H4v-4c0-.55.45-1 1-1h14c.55 0 1 .45 1 1v4h-2z" />
+                <circle cx="18" cy="11.5" r="1" />
+            </svg>
+            Print / Save as PDF
+        </button>
+    </div>
 
-    <header>
-        <h1>BudgetOS Technical Framework</h1>
-        <div class="subtitle">A Mathematical Approach to Weighted Hierarchical Zero-Based Budgeting</div>
-        <div class="meta">Version 1.0 | Technical White Paper</div>
-    </header>
+    <div id="paper-content">
+        <header>
+            <h1>budgetOS: Master Technical Architecture</h1>
+            <div class="subtitle">Unified Framework for Weighted Hierarchical Budgeting &amp; Comparative Debt Simulation
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.9rem; color:#64748b; margin-top:10px;">
+                <span><strong>Module:</strong> Core Engine &amp; DFP Simulator</span>
+            </div>
+        </header>
 
-    <section>
-        <h2>1. Executive Summary</h2>
-        <p>
-            budgetOS implements a deterministic financial modeling engine designed to solve the problem of
-            allocating variable income streams across prioritized expense categories ("Buckets") and specific line
-            items.
-            Unlike traditional envelope budgeting, which relies on manual assignment, BudgetOS utilizes a
-            <strong>Weighted Hierarchical Distribution</strong> algorithm. This ensures that available capital ("Free
-            Flow")
-            is distributed proportionally based on user-defined priorities, while strictly adhering to fixed
-            constraints.
-        </p>
-    </section>
+        <section>
+            <h2>1. Executive Summary</h2>
+            <p>
+                BudgetOS represents a paradigm shift in personal finance modeling. It fuses two distinct
+                mathematical engines into a cohesive operating system:
+                (1) A <strong>Weighted Hierarchical Distribution Engine</strong> for real-time zero-based budgeting, and
+                (2) A <strong>Discrete-Event Simulation Engine (DebtFree Pro)</strong> for projecting non-linear debt
+                amortization.
+                This document details the algorithms, heuristics, and rendering logic that power these features.
+            </p>
+        </section>
 
-    <section>
-        <h2>2. The Core Distribution Algorithm</h2>
-        <p>
-            The allocation engine operates on a hierarchy of constraints. The fundamental principle is the separation of
-            <strong>Fixed Obligations</strong> (deterministic liabilities) from <strong>Free Flow</strong> (allocatable
-            capital).
-            The distribution logic ensures a mathematical "Zero-Based" outcome, where the sum of all allocations equals
-            the total income.
-        </p>
+        <section>
+            <h2>2. The Income Allocation Engine</h2>
+            <p>
+                The primary function of BudgetOS is to allocate variable income streams across prioritized expense
+                categories ("Buckets") and specific line items.
+                To ensure zero-based budgeting principles are met without rounding errors or manual assignment, the
+                system employs the following algorithm.
+            </p>
 
-        <h3>2.1 The Master Equation</h3>
-        <p>
-            To determine the allocation amount, denoted as <em>A<sub>i,j</sub></em>, for a specific Item <em>j</em>
-            within a specific Bucket <em>i</em>,
-            the system utilizes the following derived formula:
-        </p>
+            <h3>2.1 The Master Distribution Equation</h3>
+            <p>
+                To determine the allocation amount, denoted as <em>A<sub>i,j</sub></em>, for a specific Item <em>j</em>
+                within a specific Bucket <em>i</em>, the system applies the following formula to every item in
+                an <em>active</em> bucket:
+            </p>
 
-        <div class="equation-box">
-            A<sub>i,j</sub> = [ max(0, &sum;I - &sum;E<sub>fixed</sub>) ] &times;
-            ( W<sub>B<sub>i</sub></sub> / &sum;W<sub>B<sub>k</sub></sub> ) &times;
-            ( w<sub>i,j</sub> / &sum;w<sub>i,m</sub> ) + &delta;<sub>spill</sub>
+            <div class="equation-box">
+                A<sub>i,j</sub> = max(0, &sum;I - &sum;E<sub>fixed</sub>) &times;
+                ( W<sub>B<sub>i</sub></sub> / &sum;<sub>k&isin;A</sub> W<sub>B<sub>k</sub></sub> ) &times;
+                ( w<sub>i,j</sub> / &sum;<sub>m</sub> w<sub>i,m</sub> )
+            </div>
+
+            <p>
+                Any unallocated remainder (<em>&delta;<sub>spill</sub></em>) is assigned in full to a single
+                target item in the savings bucket, rather than redistributed across all items:
+            </p>
+
+            <div class="equation-box">
+                &delta;<sub>spill</sub> = max(0, ΣI - ΣE<sub>fixed</sub>) - Σ A<sub>i,j</sub>
+            </div>
+
+            <dl class="variable-list">
+                <dt>A<sub>i,j</sub></dt>
+                <dd>Final monetary allocation for Item <em>j</em> in Bucket <em>i</em>.</dd>
+                <dt>&sum;I</dt>
+                <dd>Total aggregate income from all streams.</dd>
+                <dt>&sum;E<sub>fixed</sub></dt>
+                <dd>Sum of locked expenses; in Aggressive buckets the per-item <em>minPayment</em> floor is
+                    treated as locked and included here.</dd>
+                <dt>W<sub>B<sub>i</sub></sub></dt>
+                <dd>Priority Weight (0-10) of the parent Bucket.</dd>
+                <dt>A (active set)</dt>
+                <dd>Buckets where weight &gt; 0 <em>and</em> the bucket either contains at least one unlocked item
+                    or is flagged Aggressive. Weights of inactive buckets are excluded from the denominator.</dd>
+                <dt>w<sub>i,j</sub></dt>
+                <dd>Priority Weight (0-10) of the specific item; defaults to 1 when undefined.</dd>
+                <dt>&delta;<sub>spill</sub></dt>
+                <dd>Residual after distribution. Routed entirely to the first unlocked savings item (or the first
+                    savings item if none are unlocked); not a per-item term.</dd>
+            </dl>
+
+            <h3>2.2 Logic Flow</h3>
+            <p>The calculation executes in the <code>Store.calculate()</code> cycle:</p>
+            <ol>
+                <li><strong>Liquidity Calculation:</strong> The system subtracts all locked (fixed) expenses from total
+                    income to derive the <em>Free Flow</em> capital. Aggressive-bucket <em>minPayment</em> floors are
+                    treated as locked obligations during this step.</li>
+                <li><strong>Hierarchical Division:</strong> Free Flow is distributed first to active Buckets based on
+                    their relative weights, then subdivided to flow-eligible Items.</li>
+                <li><strong>Aggressive Mode Modification:</strong> If a bucket is flagged as "Aggressive," every item
+                    is treated as flow-eligible and the distributed share is <em>added</em> to the item's
+                    <em>minPayment</em> floor (which has already been deducted from Free Flow), rather than replacing
+                    it. The effective per-item allocation in an aggressive bucket is therefore:
+                </li>
+            </ol>
+
+            <div class="equation-box">
+                A<sub>i,j</sub> = m<sub>i,j</sub> + max(0, &sum;I - &sum;E<sub>fixed</sub> - &sum;m<sub>aggr</sub>)
+                &times; ( W<sub>B<sub>i</sub></sub> / &sum;<sub>k&isin;A</sub> W<sub>B<sub>k</sub></sub> )
+                &times; ( w<sub>i,j</sub> / &sum;<sub>m</sub> w<sub>i,m</sub> )
+            </div>
+            <p class="note">
+                Where <em>m<sub>i,j</sub></em> is the item's minimum-payment floor and
+                <em>&sum;m<sub>aggr</sub></em> is the sum of <em>minPayment</em> floors across all aggressive buckets.
+            </p>
+        </section>
+
+        <section>
+            <h2>3. The DebtFree Pro (DFP) Simulation Engine</h2>
+            <p>
+                To solve for debt payoff timelines, BudgetOS implements a custom discrete-event simulation engine
+                (<code>DFPEngine</code>). This engine projects financial states forward up to 600 months (50 years)
+                to account for compound interest and payment strategies.
+            </p>
+
+            <h3>3.1 The Simulation Loop</h3>
+            <p>The core function <code>DFPEngine.run()</code> performs a monthly transactional loop:</p>
+            <pre>
+While (any debt balance &gt; 0.01 AND Month &lt; 600):
+    1. Accrue Interest:    For each debt: Balance += Balance * (APR / 12)
+    2. Pay Minimums:       For each debt: deduct min(min, balance) from the
+                           month's available budget (capped if budget short)
+    3. Determine Flow:     remainingBudget = actualBudget - Σ paid minimums
+    4. Select Target Group:
+                           Avalanche → all debts tied at the highest APR
+                           Snowball  → all debts tied at the lowest balance
+                           (ties detected with epsilon tolerance)
+    5. Allocate Extra:     Split remainingBudget equally across the target
+                           group; each debt receives min(share, balance)
+    6. Repeat 4–5:         Loop until remainingBudget is exhausted or no
+                           active debts remain (paid-off debts drop out, so
+                           their freed minimums roll into the next iteration
+                           or the next month automatically)</pre>
+            <p class="note">
+                Note: budgets below the sum of minimums are clamped up to that sum
+                (<code>actualBudget = max(budget, ΣminPayments)</code>), so the engine never under-pays minimums.
+            </p>
+
+            <h3>3.2 Binary Search Optimization</h3>
+            <p>
+                When a user requests a specific payoff date (e.g., "Fix Date: 24 Months"), the relationship between
+                payment and time is non-linear. To solve for the required budget, we use a <strong>Binary Search
+                    Algorithm</strong>:
+            </p>
+            <ul>
+                <li><strong>Lower Bound:</strong> Σ minimum payments.</li>
+                <li><strong>Upper Bound:</strong> Σ balances + Σ minimum payments (a deliberately loose ceiling that
+                    guarantees a single-month payoff is achievable inside the bracket).</li>
+                <li><strong>Iteration:</strong> The system runs 25 full simulations per input change, adjusting the
+                    midpoint budget until the resulting timeline matches the user's target.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>4. Comparative Heuristics &amp; Visualization</h2>
+            <p>
+                BudgetOS introduces "Aggressive Mode" to visualize the efficiency gap between paying bank minimums
+                and utilizing the user's full budgetary flow. This requires running <strong>Parallel
+                    Simulations</strong>.
+            </p>
+
+            <h3>4.1 The Dual-Simulation Strategy</h3>
+            <p>Every time the simulation updates (<code>runSimUpdate</code>), two distinct scenarios are
+                calculated:</p>
+
+            <h4>Scenario A: The Standard Baseline (Solid Lines)</h4>
+            <p>
+                This answers: <em>"What happens if I only pay what the bank requires?"</em>
+                <br>For each debt, the engine resolves a per-item minimum using the user's value when present and
+                otherwise falling back to a heuristic floor:
+            </p>
+            <div class="equation-box">
+                min<sub>i</sub> = userMin<sub>i</sub> &gt; 0 ? userMin<sub>i</sub> :
+                max( 25, Balance<sub>i</sub> &times; 0.02 )
+            </div>
+            <p class="note">
+                Where <em>userMin<sub>i</sub></em> is the item's locked payment amount (or the stored
+                <em>minPayment</em> if the bucket is in Aggressive mode). Items flagged <code>noMin</code> are
+                excluded. The baseline simulation runs with a budget exactly equal to the sum of these per-item
+                minimums.
+            </p>
+
+            <h4>Scenario B: The Aggressive Trajectory (Dotted Lines)</h4>
+            <p>
+                This answers: <em>"How fast can I be free using my allocated flow?"</em>
+                <br>The engine runs using the user's total available budget (Income minus non-debt Fixed Expenses).
+            </p>
+
+            <h3>4.2 Dual-Layer Rendering Architecture</h3>
+            <p>
+                The `ChartManager` logic dynamically adjusts the rendering based on the bucket's state:
+            </p>
+            <ul>
+                <li><strong>Aggressive Disabled:</strong> The chart renders a single dataset (Solid Line) representing
+                    the user's manual inputs.</li>
+                <li><strong>Aggressive Enabled:</strong> The chart renders two datasets per debt:
+                    <ul>
+                        <li><strong>Standard Layer:</strong> Dashed line (<code>borderDash: [5, 4]</code>) at
+                            ~55% opacity. Represents the baseline trajectory.</li>
+                        <li><strong>Aggressive Layer:</strong> Solid line, full opacity, with a tinted area fill.
+                            Represents the optimized trajectory using the user's full budget.</li>
+                    </ul>
+                </li>
+            </ul>
+            <p>This visualization allows the user to instantly see the "Delta"—the time and interest saved by adhering
+                to the Aggressive Plan.</p>
+        </section>
+
+        <div class="footer">
+            budgetOS is the brainchild of Jon Stroh &bull; 2025
         </div>
-
-        <dl class="variable-list">
-            <dt>A<sub>i,j</sub></dt>
-            <dd>Final monetary allocation for Item <em>j</em> in Bucket <em>i</em>.</dd>
-            <dt>&sum;I</dt>
-            <dd>Total aggregate income from all streams.</dd>
-            <dt>&sum;E<sub>fixed</sub></dt>
-            <dd>Sum of all locked expenses (Monthly + Annual/12).</dd>
-            <dt>W<sub>B<sub>i</sub></sub></dt>
-            <dd>Weight of the current parent Bucket.</dd>
-            <dt>&sum;W<sub>B<sub>k</sub></sub></dt>
-            <dd>Sum of weights of all active Buckets.</dd>
-            <dt>w<sub>i,j</sub></dt>
-            <dd>Weight of the specific item.</dd>
-            <dt>&delta;<sub>spill</sub></dt>
-            <dd>Spillover coefficient (remnant pennies assigned to Savings).</dd>
-        </dl>
-
-        <h3>2.2 Logic Flow</h3>
-        <ol>
-            <li><strong>Liquidity Calculation:</strong> The system aggregates income and subtracts all locked (fixed)
-                expenses. This yields the <em>Free Flow</em>.</li>
-            <li><strong>Bucket Distribution:</strong> Free Flow is divided among Buckets based on their relative weights
-                (0-10).</li>
-            <li><strong>Item Distribution:</strong> Each Bucket's allocated capital is further subdivided among its
-                unlocked items based on item-level weights.</li>
-            <li><strong>Spillover Resolution:</strong> Due to floating-point division, fractional cents may remain.
-                These are captured via `&delta;<sub>spill</sub>` and deposited into the primary savings vehicle to
-                maintain zero-sum integrity.</li>
-        </ol>
-    </section>
-
-    <section>
-        <h2>3. The Debt Payoff Engine</h2>
-        <p>
-            The system includes a specialized simulation engine (`DFPEngine`) for modeling debt amortization strategies.
-            It employs a dual-algorithm approach to solve for either time or budget constraints.
-        </p>
-
-        <h3>3.1 Time-Based Solver (Binary Search)</h3>
-        <p>
-            When solving for a target payoff date (e.g., "Debt free in 24 months"), the relationship between monthly
-            payment
-            and payoff time is non-linear due to compound interest. The system employs a <strong>Binary Search</strong>
-            algorithm:
-        </p>
-        <ul>
-            <li><strong>Lower Bound:</strong> Sum of all minimum payments.</li>
-            <li><strong>Upper Bound:</strong> Sum of total principals + minimums.</li>
-            <li><strong>Iteration:</strong> The engine simulates the payoff 25 times, adjusting the budget midpoint
-                until the payoff duration matches the target `t` within an acceptable margin.</li>
-        </ul>
-
-        <h3>3.2 Simulation Core (Transactional Loop)</h3>
-        <p>
-            The simulation core iterates through a discrete monthly timeline (t=1 to t=600). Within each month, the
-            following operations occur:
-        </p>
-        <ol>
-            <li><strong>Interest Accrual:</strong> <em>Balance &times; (APR / 12)</em> is added to the principal.</li>
-            <li><strong>Minimum Payments:</strong> Mandatory minimums are deducted from the available budget.</li>
-            <li><strong>Strategy Sorting:</strong> Debts are prioritized based on the selected heuristic (Avalanche:
-                High APR, Snowball: Low Balance).</li>
-            <li><strong>Split Allocation:</strong> If multiple debts share the same priority metrics (e.g., identical
-                APR), the "Split Logic" divides the remaining Free Cash Flow evenly among them.</li>
-            <li><strong>Rollover:</strong> If a debt is extinguished mid-month, its allocated funds are immediately
-                reclaimed and redistributed to the next priority debt in the queue.</li>
-        </ol>
-    </section>
-
-    <section>
-        <h2>4. Technical Implementation Details</h2>
-        <p>
-            To ensure production stability and data integrity, the implementation adheres to the following standards:
-        </p>
-        <ul>
-            <li><strong>Floating Point Handling:</strong> To avoid IEEE 754 floating-point errors (e.g., $0.1 + 0.2 \neq
-                0.3$), the engine normalizes currency values during calculation steps.</li>
-            <li><strong>State Snapshotting:</strong> The lifecycle manager captures a deep clone of the user's financial
-                state before applying simulation plans, allowing for non-destructive reversibility.</li>
-            <li><strong>Performance Debouncing:</strong> Calculation loops triggered by UI sliders are debounced (300ms
-                delay) to prevent main-thread blocking during rapid input changes.</li>
-            <li><strong>Memory Management:</strong> A dedicated `ChartManager` handles the instantiation and destruction
-                of HTML5 Canvas instances to prevent memory leaks in the Single Page Application (SPA) context.</li>
-        </ul>
-    </section>
-
-    <footer
-        style="margin-top: 50px; border-top: 1px solid #e2e8f0; padding-top: 20px; font-size: 0.8rem; text-align: center; color: #94a3b8;">
-        &copy; 2025 Jon Stroh. Algorithm documentation for internal use and auditing of the budgetOS web-system.
-    </footer>
+    </div>
 
 </body>
 
