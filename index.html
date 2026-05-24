@@ -7,7 +7,7 @@
     <meta name="description" content="budgetOS v64: Analytics + title bars">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233b82f6' d='M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z' /%3E%3C/svg%3E">
-    <title>budgetOS v64</title>
+    <title>budgetOS</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
@@ -1719,7 +1719,7 @@
             deleteItem(bid, iid) { const b = this.data.buckets.find(x => x.id === bid); if (b.expenses.length > 1) { b.expenses = b.expenses.filter(x => x.id !== iid); this.save(); } },
             moveItem(bid, iid, dir) { const b = this.data.buckets.find(x => x.id === bid); const idx = b.expenses.findIndex(x => x.id === iid); if ((dir === -1 && idx > 0) || (dir === 1 && idx < b.expenses.length - 1)) { [b.expenses[idx], b.expenses[idx + dir]] = [b.expenses[idx + dir], b.expenses[idx]]; this.save(); } },
             updateWindowLayout(id, x, y, w, h) { if (!this.data.layout[id]) this.data.layout[id] = {}; if (x !== null) this.data.layout[id].x = x; if (y !== null) this.data.layout[id].y = y; if (w !== null) this.data.layout[id].w = w; if (h !== null) this.data.layout[id].h = h; this.save(); },
-            exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'budget_os.json'; a.click(); },
+            exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); const d = new Date(); const ymd = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`; a.href = u; a.download = `budgetOS_${ymd}.json`; a.click(); },
             importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); },
             getSetting(key) {
                 const defaults = { bgAnim: true, lightTheme: false };
