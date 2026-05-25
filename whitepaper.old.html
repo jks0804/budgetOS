@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>White Paper: The budgetOS Algorithmic Framework by Jon Stroh</title>
+    <style>
+        :root {
+            --primary: #0f172a;
+            --accent: #3b82f6;
+            --text: #334155;
+            --bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            line-height: 1.6;
+            color: var(--text);
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            background: var(--bg);
+        }
+
+        /* --- HEADER --- */
+        header {
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 20px;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-family: 'Helvetica Neue', sans-serif;
+            font-size: 2.5rem;
+            color: var(--primary);
+            margin-bottom: 5px;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-family: 'Helvetica Neue', sans-serif;
+            font-size: 1.1rem;
+            color: #64748b;
+            font-weight: 300;
+        }
+
+        .meta {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-top: 10px;
+        }
+
+        /* --- CONTENT --- */
+        h2 {
+            font-family: 'Helvetica Neue', sans-serif;
+            font-size: 1.5rem;
+            color: var(--primary);
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+
+        h3 {
+            font-family: 'Helvetica Neue', sans-serif;
+            font-size: 1.1rem;
+            color: #475569;
+            margin-top: 25px;
+        }
+
+        p {
+            margin-bottom: 15px;
+            text-align: justify;
+        }
+
+        ul {
+            margin-bottom: 20px;
+        }
+
+        li {
+            margin-bottom: 8px;
+        }
+
+        /* --- EQUATIONS --- */
+        .equation-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: 'Times New Roman', serif;
+            font-style: italic;
+            text-align: center;
+            font-size: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .variable-list {
+            font-size: 0.9rem;
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 6px;
+        }
+
+        .variable-list dt {
+            font-weight: bold;
+            float: left;
+            clear: left;
+            width: 60px;
+        }
+
+        .variable-list dd {
+            margin-left: 70px;
+            margin-bottom: 5px;
+        }
+
+        /* --- UI ELEMENTS --- */
+        .btn-print {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: sans-serif;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-print:hover {
+            background: #2563eb;
+        }
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            body {
+                padding: 0;
+                max-width: 100%;
+            }
+
+            .btn-print {
+                display: none;
+            }
+
+            .equation-box {
+                border: 1px solid #ccc;
+                break-inside: avoid;
+            }
+
+            h2 {
+                break-after: avoid;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <button type="button" class="btn-print" onclick="window.print()">Download as PDF</button>
+
+    <header>
+        <h1>BudgetOS Technical Framework</h1>
+        <div class="subtitle">A Mathematical Approach to Weighted Hierarchical Zero-Based Budgeting</div>
+        <div class="meta">Version 1.0 | Technical White Paper</div>
+    </header>
+
+    <section>
+        <h2>1. Executive Summary</h2>
+        <p>
+            budgetOS implements a deterministic financial modeling engine designed to solve the problem of
+            allocating variable income streams across prioritized expense categories ("Buckets") and specific line
+            items.
+            Unlike traditional envelope budgeting, which relies on manual assignment, BudgetOS utilizes a
+            <strong>Weighted Hierarchical Distribution</strong> algorithm. This ensures that available capital ("Free
+            Flow")
+            is distributed proportionally based on user-defined priorities, while strictly adhering to fixed
+            constraints.
+        </p>
+    </section>
+
+    <section>
+        <h2>2. The Core Distribution Algorithm</h2>
+        <p>
+            The allocation engine operates on a hierarchy of constraints. The fundamental principle is the separation of
+            <strong>Fixed Obligations</strong> (deterministic liabilities) from <strong>Free Flow</strong> (allocatable
+            capital).
+            The distribution logic ensures a mathematical "Zero-Based" outcome, where the sum of all allocations equals
+            the total income.
+        </p>
+
+        <h3>2.1 The Master Equation</h3>
+        <p>
+            To determine the allocation amount, denoted as <em>A<sub>i,j</sub></em>, for a specific Item <em>j</em>
+            within a specific Bucket <em>i</em>,
+            the system utilizes the following derived formula:
+        </p>
+
+        <div class="equation-box">
+            A<sub>i,j</sub> = [ max(0, &sum;I - &sum;E<sub>fixed</sub>) ] &times;
+            ( W<sub>B<sub>i</sub></sub> / &sum;W<sub>B<sub>k</sub></sub> ) &times;
+            ( w<sub>i,j</sub> / &sum;w<sub>i,m</sub> ) + &delta;<sub>spill</sub>
+        </div>
+
+        <dl class="variable-list">
+            <dt>A<sub>i,j</sub></dt>
+            <dd>Final monetary allocation for Item <em>j</em> in Bucket <em>i</em>.</dd>
+            <dt>&sum;I</dt>
+            <dd>Total aggregate income from all streams.</dd>
+            <dt>&sum;E<sub>fixed</sub></dt>
+            <dd>Sum of all locked expenses (Monthly + Annual/12).</dd>
+            <dt>W<sub>B<sub>i</sub></sub></dt>
+            <dd>Weight of the current parent Bucket.</dd>
+            <dt>&sum;W<sub>B<sub>k</sub></sub></dt>
+            <dd>Sum of weights of all active Buckets.</dd>
+            <dt>w<sub>i,j</sub></dt>
+            <dd>Weight of the specific item.</dd>
+            <dt>&delta;<sub>spill</sub></dt>
+            <dd>Spillover coefficient (remnant pennies assigned to Savings).</dd>
+        </dl>
+
+        <h3>2.2 Logic Flow</h3>
+        <ol>
+            <li><strong>Liquidity Calculation:</strong> The system aggregates income and subtracts all locked (fixed)
+                expenses. This yields the <em>Free Flow</em>.</li>
+            <li><strong>Bucket Distribution:</strong> Free Flow is divided among Buckets based on their relative weights
+                (0-10).</li>
+            <li><strong>Item Distribution:</strong> Each Bucket's allocated capital is further subdivided among its
+                unlocked items based on item-level weights.</li>
+            <li><strong>Spillover Resolution:</strong> Due to floating-point division, fractional cents may remain.
+                These are captured via `&delta;<sub>spill</sub>` and deposited into the primary savings vehicle to
+                maintain zero-sum integrity.</li>
+        </ol>
+    </section>
+
+    <section>
+        <h2>3. The Debt Payoff Engine</h2>
+        <p>
+            The system includes a specialized simulation engine (`DFPEngine`) for modeling debt amortization strategies.
+            It employs a dual-algorithm approach to solve for either time or budget constraints.
+        </p>
+
+        <h3>3.1 Time-Based Solver (Binary Search)</h3>
+        <p>
+            When solving for a target payoff date (e.g., "Debt free in 24 months"), the relationship between monthly
+            payment
+            and payoff time is non-linear due to compound interest. The system employs a <strong>Binary Search</strong>
+            algorithm:
+        </p>
+        <ul>
+            <li><strong>Lower Bound:</strong> Sum of all minimum payments.</li>
+            <li><strong>Upper Bound:</strong> Sum of total principals + minimums.</li>
+            <li><strong>Iteration:</strong> The engine simulates the payoff 25 times, adjusting the budget midpoint
+                until the payoff duration matches the target `t` within an acceptable margin.</li>
+        </ul>
+
+        <h3>3.2 Simulation Core (Transactional Loop)</h3>
+        <p>
+            The simulation core iterates through a discrete monthly timeline (t=1 to t=600). Within each month, the
+            following operations occur:
+        </p>
+        <ol>
+            <li><strong>Interest Accrual:</strong> <em>Balance &times; (APR / 12)</em> is added to the principal.</li>
+            <li><strong>Minimum Payments:</strong> Mandatory minimums are deducted from the available budget.</li>
+            <li><strong>Strategy Sorting:</strong> Debts are prioritized based on the selected heuristic (Avalanche:
+                High APR, Snowball: Low Balance).</li>
+            <li><strong>Split Allocation:</strong> If multiple debts share the same priority metrics (e.g., identical
+                APR), the "Split Logic" divides the remaining Free Cash Flow evenly among them.</li>
+            <li><strong>Rollover:</strong> If a debt is extinguished mid-month, its allocated funds are immediately
+                reclaimed and redistributed to the next priority debt in the queue.</li>
+        </ol>
+    </section>
+
+    <section>
+        <h2>4. Technical Implementation Details</h2>
+        <p>
+            To ensure production stability and data integrity, the implementation adheres to the following standards:
+        </p>
+        <ul>
+            <li><strong>Floating Point Handling:</strong> To avoid IEEE 754 floating-point errors (e.g., $0.1 + 0.2 \neq
+                0.3$), the engine normalizes currency values during calculation steps.</li>
+            <li><strong>State Snapshotting:</strong> The lifecycle manager captures a deep clone of the user's financial
+                state before applying simulation plans, allowing for non-destructive reversibility.</li>
+            <li><strong>Performance Debouncing:</strong> Calculation loops triggered by UI sliders are debounced (300ms
+                delay) to prevent main-thread blocking during rapid input changes.</li>
+            <li><strong>Memory Management:</strong> A dedicated `ChartManager` handles the instantiation and destruction
+                of HTML5 Canvas instances to prevent memory leaks in the Single Page Application (SPA) context.</li>
+        </ul>
+    </section>
+
+    <footer
+        style="margin-top: 50px; border-top: 1px solid #e2e8f0; padding-top: 20px; font-size: 0.8rem; text-align: center; color: #94a3b8;">
+        &copy; 2025 Jon Stroh. Algorithm documentation for internal use and auditing of the budgetOS web-system.
+    </footer>
+
+</body>
+
+</html>
