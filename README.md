@@ -23,22 +23,22 @@ State persists to `localStorage`; data exports to timestamped JSON/CSV.
 - `index.html` — the calculator.
 - `whitepaper.html` — the technical whitepaper: the Weighted Hierarchical
   Distribution "Master Equation", the DFP simulation engine, and the
-  dual-simulation (Standard vs Aggressive) model.
-- `whitepaper.old.html` — the previous whitepaper revision, kept for reference
-  (mirrors what ships in prod).
+  dual-simulation (Standard vs Aggressive) model. Its earlier revision is
+  preserved in git history rather than as a separate file.
 
 ## Branches
 
-- **`main`** — the reconstructed version history.
-- **`master`** — the original hand-made 3-commit history (legacy, preserved).
+Single branch — **`main`**. It carries the reconstructed version history, with
+the project's original three hand-made commits merged into its ancestry.
 
 ## Reconstructed history
 
 This predates full git use; the author saved each iteration as a separate file
 (`v1.html` … `v64.html`). `main` replays them as the evolution of `index.html`
 (v52 was never saved; v60 was identical to v59; `final.html` == v64), ending at
-the production build (`prod/index.html`). The whitepaper's three revisions are
-interleaved at their real dates. Commit dates reflect the source files' real
+the production build (`prod/index.html`). The companion whitepaper's revisions
+are interleaved at their real dates (its earlier revision lives in history).
+Commit dates reflect the source files' real
 mtimes — trust the order; the branding churned through FLOWOS / BucketOS /
 BudgetOS before settling on **budgetOS**.
 
