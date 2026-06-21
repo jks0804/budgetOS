@@ -336,13 +336,17 @@
             </ol>
 
             <div class="equation-box">
-                A<sub>i,j</sub> = m<sub>i,j</sub> + max(0, &sum;I - &sum;E<sub>fixed</sub> - &sum;m<sub>aggr</sub>)
+                A<sub>i,j</sub> = m<sub>i,j</sub> + max(0, &sum;I - &sum;E<sub>fixed</sub>)
                 &times; ( W<sub>B<sub>i</sub></sub> / &sum;<sub>k&isin;A</sub> W<sub>B<sub>k</sub></sub> )
                 &times; ( w<sub>i,j</sub> / &sum;<sub>m</sub> w<sub>i,m</sub> )
             </div>
             <p class="note">
-                Where <em>m<sub>i,j</sub></em> is the item's minimum-payment floor and
-                <em>&sum;m<sub>aggr</sub></em> is the sum of <em>minPayment</em> floors across all aggressive buckets.
+                Where <em>m<sub>i,j</sub></em> is the item's minimum-payment floor. Because aggressive
+                <em>minPayment</em> floors are <strong>already</strong> counted in <em>&sum;E<sub>fixed</sub></em>
+                (see the &sum;E<sub>fixed</sub> definition in &sect;2.1), they are <strong>not</strong> deducted a
+                second time here &mdash; the distributable pool is exactly the same
+                <em>max(0, &sum;I &minus; &sum;E<sub>fixed</sub>)</em> as in the &sect;2.1 base equation. Subtracting
+                the floors again would double-count them and leave part of the income unallocated.
             </p>
         </section>
 
@@ -385,8 +389,12 @@ While (any debt balance &gt; 0.01 AND Month &lt; 600):
             </p>
             <ul>
                 <li><strong>Lower Bound:</strong> Σ minimum payments.</li>
-                <li><strong>Upper Bound:</strong> Σ balances + Σ minimum payments (a deliberately loose ceiling that
-                    guarantees a single-month payoff is achievable inside the bracket).</li>
+                <li><strong>Upper Bound:</strong> Σ (balance &times; (1 + APR/12)) + Σ minimum payments. Because the
+                    engine accrues one month of interest <em>before</em> applying any payment, the true single-month
+                    payoff cost is each balance grown by one month's interest, not the bare balance. Using that grown
+                    figure as the ceiling guarantees the bracket can clear every debt within the first simulated month
+                    for any APR. (A bare Σ balances ceiling does <em>not</em> guarantee this once a month's interest
+                    exceeds the minimums &mdash; e.g. APR &gt; 24% against a 2%-of-balance minimum.)</li>
                 <li><strong>Iteration:</strong> The system runs 25 full simulations per input change, adjusting the
                     midpoint budget until the resulting timeline matches the user's target.</li>
             </ul>

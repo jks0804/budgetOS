@@ -1482,7 +1482,7 @@
         const DFPEngine = {
             findBudget(debts, targetMonths, strategy) {
                 let low = debts.reduce((s, d) => s + d.min, 0);
-                let high = debts.reduce((s, d) => s + d.balance, 0) + low;
+                let high = debts.reduce((s, d) => s + d.balance * (1 + (d.rate || 0) / 100 / 12), 0) + low;
                 let best = high;
                 for (let i = 0; i < 25; i++) {
                     let mid = (low + high) / 2;
@@ -1551,7 +1551,8 @@
                         matrix.push({ month: months, pays: monthPays });
                     }
                 }
-                return { months, totalInterest, history, velocity, matrix, totalMin, actualBudget };
+                const converged = !simDebts.some(d => d.balance > 0.01);
+                return { months, totalInterest, history, velocity, matrix, totalMin, actualBudget, converged };
             },
             snapshot(debts) { let s = {}; debts.forEach(d => s[d.id] = Math.max(0, d.balance)); return s; }
         };
@@ -1574,10 +1575,12 @@
                 this.data.layout = {}; // RESTORED FIX
             },
             sanitize() {
-                if (!this.data.buckets) this.data.buckets = [];
+                if (!Array.isArray(this.data.incomes)) this.data.incomes = [];
+                if (!Array.isArray(this.data.buckets)) this.data.buckets = [];
                 if (!this.data.layout) this.data.layout = {}; // RESTORED FIX
                 this.data.buckets.forEach(b => {
                     if (!b.type) b.type = 'expense';
+                    if (!Array.isArray(b.expenses)) b.expenses = [];
                     b.expenses.forEach(e => { if (typeof e.locked === 'undefined') e.locked = true; });
                 });
             },
@@ -1589,7 +1592,8 @@
                 this.data.buckets.forEach(b => {
                     if (b.payoffPlan && b.payoffPlan.active) {
                         const start = new Date(b.payoffPlan.startDate);
-                        const diff = Utils.getMonthDiff(start, now);
+                        // count full elapsed months: don't advance to the next month's payment until the start day-of-month is reached
+                        let diff = Utils.getMonthDiff(start, now); if (now.getDate() < start.getDate()) diff--;
                         if (diff >= 0 && b.payoffPlan.matrix && b.payoffPlan.matrix[diff]) {
                             const currentRow = b.payoffPlan.matrix[diff];
                             b.expenses.forEach(e => { if (currentRow.pays[e.id] !== undefined) { e.amount = currentRow.pays[e.id]; e.locked = true; } });
@@ -1627,34 +1631,47 @@
                 let lockedTotal = 0; this.totalSaved = 0; this.totalMonthlyInflow = 0;
                 this.data.buckets.forEach(b => {
                     if (b.type === 'savings') this.totalSaved += b.expenses.reduce((s, e) => s + (parseFloat(e.saved) || 0), 0);
+                    // a bucket under an active payoff plan has its items locked at scheduled amounts; aggressive flow must not override the plan
+                    const aggr = b.aggressive && !(b.payoffPlan && b.payoffPlan.active);
                     b.expenses.forEach(e => {
-                        if (b.aggressive) { if (e.minPayment === undefined) e.minPayment = parseFloat(e.amount) || 0; lockedTotal += e.minPayment; }
+                        if (aggr) { if (e.minPayment === undefined) e.minPayment = parseFloat(e.amount) || 0; lockedTotal += e.minPayment; }
                         else { if (!e.locked) e.amount = 0; else lockedTotal += this.getMonthly(e); }
                     });
                 });
-                this.availableFlow = Math.max(0, this.totalIncome - lockedTotal); this.lockedTotal = lockedTotal;
+                const netFlow = this.totalIncome - lockedTotal;
+                this.availableFlow = Math.max(0, netFlow); this.netFlow = netFlow; this.lockedTotal = lockedTotal;
 
-                const activeBuckets = this.data.buckets.filter(b => parseInt(b.weight) > 0 && (b.expenses.some(e => !e.locked) || b.aggressive));
+                const activeBuckets = this.data.buckets.filter(b => parseInt(b.weight) > 0 && (b.expenses.some(e => !e.locked) || (b.aggressive && !(b.payoffPlan && b.payoffPlan.active))));
                 const totalWeight = activeBuckets.reduce((sum, b) => sum + parseInt(b.weight), 0);
                 let distributed = 0;
 
                 if (totalWeight > 0 && this.availableFlow > 0) {
                     activeBuckets.forEach(b => {
                         const share = this.availableFlow * (parseInt(b.weight) / totalWeight);
-                        let flowItems = b.aggressive ? b.expenses : b.expenses.filter(e => !e.locked);
-                        const iWeight = flowItems.reduce((s, i) => s + (parseInt(i.weight) || 1), 0);
+                        const aggr = b.aggressive && !(b.payoffPlan && b.payoffPlan.active);
+                        // NaN-aware item weight: default to 1 only when blank/undefined, but honor an explicit 0
+                        const iw = (i) => { const w = parseInt(i.weight); return Number.isNaN(w) ? 1 : w; };
+                        let flowItems = aggr ? b.expenses : b.expenses.filter(e => !e.locked);
+                        const iWeight = flowItems.reduce((s, i) => s + iw(i), 0);
                         if (iWeight > 0) {
                             flowItems.forEach(i => {
-                                const flowAddon = share * ((parseInt(i.weight) || 1) / iWeight);
-                                i.amount = b.aggressive ? (parseFloat(i.minPayment) || 0) + flowAddon : flowAddon;
+                                const flowAddon = share * (iw(i) / iWeight);
+                                i.amount = aggr ? (parseFloat(i.minPayment) || 0) + flowAddon : flowAddon;
                                 distributed += flowAddon;
                             });
                         }
                     });
                 }
                 const rem = this.availableFlow - distributed;
-                if (rem > 0.01) { const sav = this.data.buckets.find(b => b.type === 'savings'); if (sav && sav.expenses.length) { const sItem = sav.expenses.find(e => !e.locked) || sav.expenses[0]; sItem.amount = (parseFloat(sItem.amount) || 0) + rem; sItem.isSpillover = true; this.totalMonthlyInflow += rem; } }
-                else { this.data.buckets.forEach(b => b.expenses.forEach(e => e.isSpillover = false)); }
+                this.data.buckets.forEach(b => b.expenses.forEach(e => { e.isSpillover = false; }));
+                this.unallocated = 0;
+                if (rem > 0.01) {
+                    const sav = this.data.buckets.find(b => b.type === 'savings');
+                    // only ever mutate an UNLOCKED savings item; never overwrite a locked (fixed) one, and never silently drop the money
+                    const sItem = sav ? sav.expenses.find(e => !e.locked) : null;
+                    if (sItem) { sItem.amount = (parseFloat(sItem.amount) || 0) + rem; sItem.isSpillover = true; }
+                    else { this.unallocated = rem; }
+                }
                 this.data.buckets.filter(b => b.type === 'savings').forEach(b => { this.totalMonthlyInflow += b.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0); });
                 this.data.buckets.forEach(b => { b.expenses.forEach(e => { if (b.type === 'debt') this.calcDebt(e); if (b.type === 'savings') this.calcSave(e); }); });
                 this.updateTop();
@@ -1664,14 +1681,14 @@
                 document.getElementById('disp-income').innerText = Utils.fmt(this.totalIncome);
                 document.getElementById('disp-locked').innerText = Utils.fmt(this.lockedTotal);
                 document.getElementById('disp-saved').innerHTML = `${Utils.fmt(this.totalSaved)}<span class="inflow-text">(+${Utils.fmt(this.totalMonthlyInflow)})</span>`;
-                const el = document.getElementById('disp-flow'); el.innerText = Utils.fmt(this.availableFlow); el.style.color = this.availableFlow >= 0 ? 'var(--accent)' : 'var(--danger)';
+                const el = document.getElementById('disp-flow'); el.innerText = Utils.fmt(this.netFlow); el.style.color = this.netFlow >= 0 ? 'var(--accent)' : 'var(--danger)';
             },
             calcDebt(e) {
                 const bal = parseFloat(e.balance) || 0, rate = (parseFloat(e.apr) || 0) / 100 / 12, pmt = parseFloat(e.amount) || 0;
                 e.monthsToGoal = 0;
                 if (bal <= 0) { e.meta = "Paid Off! 🎉"; e.status = "ok"; return; } if (pmt <= 0) { e.meta = "No Payment"; e.status = "warn"; return; }
                 if (pmt <= bal * rate) { e.meta = `Short by $${((bal * rate) - pmt).toFixed(2)}/mo`; e.status = "danger"; }
-                else { e.status = "ok"; const n = -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate); e.monthsToGoal = Math.ceil(n); e.meta = `Free in ${e.monthsToGoal} mo`; e.interestSplit = { int: bal * rate, prin: pmt - (bal * rate) }; }
+                else { e.status = "ok"; const n = rate > 0 ? -Math.log(1 - (rate * bal) / pmt) / Math.log(1 + rate) : bal / pmt; e.monthsToGoal = Math.ceil(n); e.meta = `Free in ${e.monthsToGoal} mo`; e.interestSplit = { int: bal * rate, prin: pmt - (bal * rate) }; }
             },
             calcSave(e) {
                 const g = parseFloat(e.goal) || 0, s = parseFloat(e.saved) || 0, m = parseFloat(e.amount) || 0;
@@ -1720,7 +1737,7 @@
             moveItem(bid, iid, dir) { const b = this.data.buckets.find(x => x.id === bid); const idx = b.expenses.findIndex(x => x.id === iid); if ((dir === -1 && idx > 0) || (dir === 1 && idx < b.expenses.length - 1)) { [b.expenses[idx], b.expenses[idx + dir]] = [b.expenses[idx + dir], b.expenses[idx]]; this.save(); } },
             updateWindowLayout(id, x, y, w, h) { if (!this.data.layout[id]) this.data.layout[id] = {}; if (x !== null) this.data.layout[id].x = x; if (y !== null) this.data.layout[id].y = y; if (w !== null) this.data.layout[id].w = w; if (h !== null) this.data.layout[id].h = h; this.save(); },
             exportData() { const e = JSON.parse(JSON.stringify(Store.data)); e.buckets.forEach(b => b.expenses.forEach(x => { if (!x.locked) x.amount = 0; })); const s = JSON.stringify(e, null, 2); const b = new Blob([s], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); const d = new Date(); const ymd = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`; a.href = u; a.download = `budgetOS_${ymd}.json`; a.click(); },
-            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { Store.data = JSON.parse(e.target.result); Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Error'); } }; r.readAsText(f); },
+            importData(input) { const f = input.files[0]; if (!f) return; const r = new FileReader(); r.onload = e => { try { const p = JSON.parse(e.target.result); if (typeof p !== 'object' || p === null) throw new Error('not an object'); if (!Array.isArray(p.incomes)) p.incomes = []; if (!Array.isArray(p.buckets)) p.buckets = []; p.buckets.forEach(b => { if (!Array.isArray(b.expenses)) b.expenses = []; }); Store.data = p; Store.sanitize(); Store.save(); location.reload(); } catch (x) { alert('Could not import: the file is not a valid budgetOS backup.'); } }; r.readAsText(f); },
             getSetting(key) {
                 const defaults = { bgAnim: true, lightTheme: false };
                 const val = this.data.settings && this.data.settings[key];
@@ -1924,7 +1941,6 @@
 
                 if (debtsBase.length === 0) {
                     document.getElementById(`st-mo-${bid}`).innerText = '—';
-                    document.getElementById(`st-int-${bid}`).innerText = '$0';
                     document.getElementById(`st-save-${bid}`).innerText = '—';
                     document.getElementById(`st-date-${bid}`).innerText = 'No debts';
                     document.getElementById(`t-mat-${bid}`).innerHTML = '<thead><tr><th>No debts to simulate</th></tr></thead>';
@@ -1943,12 +1959,13 @@
                 b.simSettings.lastRes = resActual;
                 b.simSettings.lastBudget = budget;
 
-                const fmtTime = (m) => m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m} mo`;
+                const fmtTime = (m) => (!m || m >= 600) ? '—' : (m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m} mo`);
                 document.getElementById(`st-mo-${bid}`).innerText = fmtTime(resActual.months);
-                const savings = resBaseline.totalInterest - resActual.totalInterest;
+                // only a baseline that actually amortizes yields a meaningful "interest saved"; otherwise it compounds to the 600-mo cap
+                const savings = resBaseline.converged ? resBaseline.totalInterest - resActual.totalInterest : 0;
                 document.getElementById(`st-save-${bid}`).innerText = savings > 1 ? Utils.fmt(savings) : '—';
                 const d = new Date(); d.setMonth(d.getMonth() + resActual.months);
-                document.getElementById(`st-date-${bid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
+                document.getElementById(`st-date-${bid}`).innerText = resActual.converged ? d.toLocaleDateString([], { month: 'short', year: 'numeric' }) : '—';
 
                 // --- MONTHLY PAYMENT CARD (interest vs principal split across all debts, month 1) ---
                 const m1Interest = debtsBase.reduce((s, d) => s + (d.balance * (d.rate / 100 / 12)), 0);
@@ -1960,7 +1977,7 @@
                 // --- DATA TABLE (Matrix) ---
                 let h = '<thead><tr><th>Mo</th>'; debtsBase.forEach(d => h += `<th>${d.name}</th>`); h += '</tr></thead><tbody>';
                 let activeIdx = -1;
-                if (b.payoffPlan && b.payoffPlan.active) activeIdx = Utils.getMonthDiff(new Date(b.payoffPlan.startDate), new Date());
+                if (b.payoffPlan && b.payoffPlan.active) { const ps = new Date(b.payoffPlan.startDate), pn = new Date(); activeIdx = Utils.getMonthDiff(ps, pn); if (pn.getDate() < ps.getDate()) activeIdx--; }
                 resActual.matrix.slice(0, 60).forEach((r, i) => {
                     const rowClass = i === activeIdx ? 'matrix-row-current' : '';
                     h += `<tr class="${rowClass}"><td>${r.month}</td>`;
@@ -2056,7 +2073,7 @@
                 if (!b.payoffPlan || !b.payoffPlan.originalState) {
                     let originalState = {};
                     b.expenses.forEach(e => {
-                        let amt = b.aggressive ? (e.minPayment || e.amount) : e.amount;
+                        let amt = b.aggressive ? (e.minPayment ?? e.amount) : e.amount;
                         originalState[e.id] = { amount: amt, locked: e.locked };
                     });
                     b.payoffPlan = { active: true, startDate: new Date().toISOString(), matrix: res.matrix, totalBudget: b.simSettings.lastBudget, originalState: originalState, settings: { ...b.simSettings } };
@@ -2149,7 +2166,6 @@
 
                 if (bal <= 0) {
                     document.getElementById(`ist-mo-${iid}`).innerText = '—';
-                    document.getElementById(`ist-int-${iid}`).innerText = '$0';
                     document.getElementById(`ist-save-${iid}`).innerText = '—';
                     document.getElementById(`ist-date-${iid}`).innerText = 'Paid off';
                     if (ChartManager.instances[`c-ibal-${iid}`]) ChartManager.destroy(`c-ibal-${iid}`);
@@ -2164,12 +2180,12 @@
                 item.simSettings.lastRes = resActual;
                 item.simSettings.lastBudget = budget;
 
-                const fmtTime = (m) => m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m} mo`;
+                const fmtTime = (m) => (!m || m >= 600) ? '—' : (m >= 12 ? `${Math.floor(m / 12)}yr ${m % 12}mo` : `${m} mo`);
                 document.getElementById(`ist-mo-${iid}`).innerText = fmtTime(resActual.months);
-                const savings = resBaseline.totalInterest - resActual.totalInterest;
+                const savings = resBaseline.converged ? resBaseline.totalInterest - resActual.totalInterest : 0;
                 document.getElementById(`ist-save-${iid}`).innerText = savings > 1 ? Utils.fmt(savings) : '—';
                 const d = new Date(); d.setMonth(d.getMonth() + resActual.months);
-                document.getElementById(`ist-date-${iid}`).innerText = d.toLocaleDateString([], { month: 'short', year: 'numeric' });
+                document.getElementById(`ist-date-${iid}`).innerText = resActual.converged ? d.toLocaleDateString([], { month: 'short', year: 'numeric' }) : '—';
 
                 // --- MONTHLY PAYMENT CARD ---
                 const m1Interest = bal * ((parseFloat(item.apr) || 0) / 100 / 12);
@@ -2267,7 +2283,7 @@
                             <div class="an-cards">
                                 <div class="an-card" style="border-left-color:var(--success);"><div class="an-label">Income</div><div class="an-value">${Utils.fmt(Store.totalIncome)}</div></div>
                                 <div class="an-card" style="border-left-color:var(--danger);"><div class="an-label">Fixed</div><div class="an-value">${Utils.fmt(Store.lockedTotal)}</div></div>
-                                <div class="an-card" style="border-left-color:var(--accent);"><div class="an-label">Flow</div><div class="an-value">${Utils.fmt(Store.availableFlow)}</div></div>
+                                <div class="an-card" style="border-left-color:var(--accent);"><div class="an-label">Flow</div><div class="an-value">${Utils.fmt(Store.netFlow)}</div></div>
                                 <div class="an-card" style="border-left-color:var(--savings);"><div class="an-label">Saved</div><div class="an-value">${Utils.fmt(Store.totalSaved)}</div></div>
                                 <div class="an-card" style="border-left-color:var(--debt);"><div class="an-label">Total Debt</div><div class="an-value">${Utils.fmt(totalDebt)}</div></div>
                             </div>
